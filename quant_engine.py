@@ -1052,6 +1052,699 @@ def walk_forward_backtest(
 
 
 # ==============================================================================
+# 8-MODULE QUANTITATIVE EVALUATION ENGINE & 8-PILLAR QSS SCORING
+# ==============================================================================
+
+def _downsample_series(values: np.ndarray, n_points: int = 36) -> List[float]:
+    """Downsample a 1D numpy series evenly for lightweight telemetry JSON charts."""
+    arr = np.asarray(values, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if len(arr) == 0:
+        return [0.0]
+    if len(arr) <= n_points:
+        return [round(float(x), 4) for x in arr]
+    idx = np.linspace(0, len(arr) - 1, n_points, dtype=int)
+    return [round(float(arr[i]), 4) for i in idx]
+
+
+def _estimate_hurst_exponent(series: np.ndarray) -> float:
+    """Estimate Hurst exponent via R/S rescaled range method across multiple lags."""
+    r = np.asarray(series, dtype=float)
+    r = r[np.isfinite(r)]
+    n = len(r)
+    if n < 60:
+        return 0.50
+    lags = [lag for lag in [8, 16, 32, 64, 128] if lag < n // 2]
+    if len(lags) < 2:
+        return 0.50
+    tau = []
+    for lag in lags:
+        # Variance of lagged cumulative differences
+        cum = np.cumsum(r - np.mean(r))
+        rs_vals = []
+        for start in range(0, n - lag + 1, lag):
+            sub = cum[start : start + lag] - cum[start]
+            rng = float(np.max(sub) - np.min(sub))
+            std_sub = float(np.std(r[start : start + lag], ddof=1))
+            if std_sub > 1e-12:
+                rs_vals.append(rng / std_sub)
+        if rs_vals:
+            tau.append(float(np.mean(rs_vals)))
+        else:
+            tau.append(1.0)
+    try:
+        poly = np.polyfit(np.log(lags), np.log(np.maximum(tau, 1e-6)), 1)
+        return float(np.clip(poly[0], 0.10, 0.95))
+    except Exception:
+        return 0.50
+
+
+def compute_module1_return_performance(
+    prices: pd.DataFrame,
+    returns: pd.DataFrame,
+    benchmark_col: str = "^NSEI",
+    sector_col: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Module 1: Return Performance Analysis
+    Computes multi-horizon returns (1D, 1M, 3M, 6M, 1Y), Cumulative Return, CAGR,
+    Annualized Mean Return, and Excess Returns vs NIFTY 50 & Sector Index.
+    """
+    records = []
+    curves = {}
+
+    def _horizon_ret(p: pd.Series, days: int) -> float:
+        if len(p) <= 1:
+            return 0.0
+        idx = max(0, len(p) - 1 - days)
+        p0 = float(p.iloc[idx])
+        p1 = float(p.iloc[-1])
+        return (p1 / p0 - 1.0) if p0 > 0 else 0.0
+
+    mkt_cum = _horizon_ret(prices[benchmark_col].dropna(), len(prices) - 1) if benchmark_col in prices.columns else 0.0
+    sec_cum = _horizon_ret(prices[sector_col].dropna(), len(prices) - 1) if sector_col and sector_col in prices.columns else 0.0
+
+    for col in prices.columns:
+        p = prices[col].dropna()
+        r = returns[col].dropna() if col in returns.columns else compute_log_returns(p)
+        n = len(p)
+        if n < 5:
+            continue
+
+        ret_1d = _horizon_ret(p, 1)
+        ret_1m = _horizon_ret(p, 21)
+        ret_3m = _horizon_ret(p, 63)
+        ret_6m = _horizon_ret(p, 126)
+        ret_1y = _horizon_ret(p, 252)
+        cum_ret = (float(p.iloc[-1]) / float(p.iloc[0]) - 1.0) if float(p.iloc[0]) > 0 else 0.0
+        years = max(1e-4, (n - 1) / 252.0)
+        cagr = float((max(1e-6, 1.0 + cum_ret)) ** (1.0 / years) - 1.0)
+        ann_mean = float(r.mean() * 252.0)
+
+        norm_curve = 100.0 * (p / float(p.iloc[0])) if float(p.iloc[0]) > 0 else p
+        curves[col] = _downsample_series(norm_curve.values, 36)
+
+        records.append({
+            "Asset": col,
+            "Last_Price": float(p.iloc[-1]),
+            "Ret_1D": float(ret_1d),
+            "Ret_1M": float(ret_1m),
+            "Ret_3M": float(ret_3m),
+            "Ret_6M": float(ret_6m),
+            "Ret_1Y": float(ret_1y),
+            "Cumulative_Return": float(cum_ret),
+            "CAGR": float(cagr),
+            "Ann_Mean_Return": float(ann_mean),
+            "Excess_vs_NIFTY": float(cum_ret - mkt_cum),
+            "Excess_vs_Sector": float(cum_ret - sec_cum),
+        })
+
+    return {
+        "table": pd.DataFrame(records).set_index("Asset"),
+        "normalized_curves": curves
+    }
+
+
+def compute_module2_risk_adjusted(
+    returns: pd.DataFrame,
+    mod1_df: Optional[pd.DataFrame] = None,
+    benchmark_col: str = "^NSEI",
+    rf: float = 0.065
+) -> pd.DataFrame:
+    """
+    Module 2: Risk-Adjusted Performance Analysis
+    Computes Sharpe, Sortino, Calmar, Treynor, Information Ratio, and Omega Ratio.
+    """
+    r_mkt = returns[benchmark_col].dropna() if benchmark_col in returns.columns else None
+    mar_daily = rf / 252.0
+    records = []
+
+    for col in returns.columns:
+        r = returns[col].dropna()
+        n = len(r)
+        if n < 10:
+            continue
+        ann_ret = float(r.mean() * 252.0)
+        ann_vol = float(r.std(ddof=1) * np.sqrt(252.0))
+        excess_ret = ann_ret - rf
+        sharpe = excess_ret / (ann_vol + 1e-12)
+
+        down_diff = np.minimum(r - mar_daily, 0.0)
+        down_semi = float(np.sqrt(np.mean(down_diff ** 2)) * np.sqrt(252.0))
+        sortino = excess_ret / (down_semi + 1e-12)
+
+        cum = np.exp(np.cumsum(r))
+        peak = np.maximum.accumulate(cum)
+        max_dd = float(np.min((cum - peak) / peak))
+        cagr = float(mod1_df.loc[col, "CAGR"]) if (mod1_df is not None and col in mod1_df.index) else ann_ret
+        calmar = cagr / (abs(max_dd) + 1e-12)
+
+        # Beta & Information Ratio vs Benchmark
+        beta = 1.0
+        info_ratio = 0.0
+        if r_mkt is not None and col != benchmark_col:
+            common = r.index.intersection(r_mkt.index)
+            if len(common) > 20:
+                ra, rb = r.loc[common], r_mkt.loc[common]
+                var_b = float(np.var(rb, ddof=1))
+                beta = float(np.cov(ra, rb)[0, 1] / (var_b + 1e-12))
+                active = ra - rb
+                te = float(active.std(ddof=1) * np.sqrt(252.0))
+                info_ratio = float(active.mean() * 252.0) / (te + 1e-12)
+
+        treynor = excess_ret / beta if abs(beta) >= 0.10 else (excess_ret / (0.10 if beta >= 0 else -0.10))
+
+        # Omega Ratio (gains / losses relative to MAR)
+        gains = float(np.sum(np.maximum(r - mar_daily, 0.0)))
+        losses = float(np.sum(np.maximum(mar_daily - r, 0.0)))
+        omega = gains / (losses + 1e-12)
+
+        records.append({
+            "Asset": col,
+            "Sharpe_Ratio": float(sharpe),
+            "Sortino_Ratio": float(sortino),
+            "Calmar_Ratio": float(calmar),
+            "Treynor_Ratio": float(treynor),
+            "Information_Ratio": float(info_ratio),
+            "Omega_Ratio": float(min(omega, 10.0)),
+        })
+
+    return pd.DataFrame(records).set_index("Asset")
+
+
+def compute_module3_downside_risk(
+    returns: pd.DataFrame,
+    rf: float = 0.065,
+    alpha: float = 0.05
+) -> Dict[str, Any]:
+    """
+    Module 3: Downside Risk Analysis
+    Computes Parametric VaR (95%), Historical VaR (95% & 99%), CVaR / Expected Shortfall (95%),
+    Maximum Drawdown (MDD), Ulcer Index, Downside Semi-Deviation, and underwater drawdown curves.
+    """
+    z_95 = stats.norm.ppf(alpha)
+    mar_daily = rf / 252.0
+    records = []
+    underwater_curves = {}
+
+    for col in returns.columns:
+        r = returns[col].dropna()
+        n = len(r)
+        if n < 10:
+            continue
+
+        mu_d = float(r.mean())
+        sd_d = float(r.std(ddof=1))
+        param_var95 = -(mu_d + z_95 * sd_d)
+
+        cutoff_95 = float(np.percentile(r, 5.0))
+        cutoff_99 = float(np.percentile(r, 1.0))
+        hist_var95 = -cutoff_95
+        hist_var99 = -cutoff_99
+        tail = r[r <= cutoff_95]
+        cvar95 = float(-tail.mean()) if len(tail) > 0 else hist_var95
+
+        down_diff = np.minimum(r - mar_daily, 0.0)
+        downside_semi_dev = float(np.sqrt(np.mean(down_diff ** 2)) * np.sqrt(252.0))
+
+        cum = np.exp(np.cumsum(r))
+        peak = np.maximum.accumulate(cum)
+        dd = (cum - peak) / peak
+        max_dd = float(np.min(dd))
+        ulcer_index = float(np.sqrt(np.mean(dd ** 2)))
+
+        underwater_curves[col] = _downsample_series((dd * 100.0).values, 36)
+
+        records.append({
+            "Asset": col,
+            "Parametric_VaR_95": float(param_var95),
+            "Historical_VaR_95": float(hist_var95),
+            "Historical_VaR_99": float(hist_var99),
+            "CVaR_95": float(cvar95),
+            "Max_Drawdown": float(max_dd),
+            "Ulcer_Index": float(ulcer_index),
+            "Downside_Semi_Dev": float(downside_semi_dev),
+        })
+
+    return {
+        "table": pd.DataFrame(records).set_index("Asset"),
+        "underwater_curves": underwater_curves
+    }
+
+
+def compute_module4_volatility_analysis(
+    returns: pd.DataFrame,
+    high: Optional[pd.DataFrame] = None,
+    low: Optional[pd.DataFrame] = None,
+    garch_results: Optional[Dict[str, Dict[str, Any]]] = None
+) -> Dict[str, Any]:
+    """
+    Module 4: Volatility Analysis
+    Combines Historical Annualized Vol, Parkinson High-Low Range Vol, and GJR-GARCH(1,1,1)
+    parameters (alpha, beta, gamma, persistence, shock half-life, 1D/5D/21D forecasts).
+    """
+    records = []
+    cond_vol_curves = {}
+    if garch_results is None:
+        garch_results = {}
+
+    for col in returns.columns:
+        r = returns[col].dropna()
+        if len(r) < 30:
+            continue
+        hist_vol = float(r.std(ddof=1) * np.sqrt(252.0))
+
+        # Parkinson High-Low Range Volatility
+        if high is not None and low is not None and col in high.columns and col in low.columns:
+            h_s = high[col].reindex(r.index).dropna()
+            l_s = low[col].reindex(r.index).dropna()
+            common = h_s.index.intersection(l_s.index)
+            ratio = np.maximum(h_s.loc[common].values / np.maximum(l_s.loc[common].values, 1e-6), 1.0)
+            ln_hl = np.log(ratio) ** 2
+            parkinson_vol = float(np.sqrt((252.0 / (4.0 * np.log(2.0))) * np.mean(ln_hl)))
+            if parkinson_vol < 1e-4:
+                parkinson_vol = hist_vol * 0.95
+        else:
+            parkinson_vol = hist_vol * 0.95
+
+        fit = garch_results.get(col)
+        if fit is None:
+            try:
+                fit = fit_garch_model(r, model_type="GJR-GARCH")
+                garch_results[col] = fit
+            except Exception:
+                fit = _fit_numpy_garch11(r, model_type="GJR-GARCH")
+                garch_results[col] = fit
+
+        fh = fit.get("forecast_horizons", {})
+        cond_series = fit.get("conditional_volatility")
+        if cond_series is not None:
+            cond_vol_curves[col] = _downsample_series((cond_series * 100.0).values, 36)
+
+        records.append({
+            "Asset": col,
+            "Ann_Hist_Vol": float(hist_vol),
+            "Parkinson_Vol": float(parkinson_vol),
+            "GARCH_Alpha": float(fit.get("alpha", 0.08)),
+            "GARCH_Beta": float(fit.get("beta", 0.85)),
+            "GARCH_Gamma": float(fit.get("gamma", 0.05)),
+            "Persistence": float(fit.get("persistence", 0.92)),
+            "Half_Life_Days": float(fit["half_life_days"]) if np.isfinite(fit.get("half_life_days", np.nan)) else 60.0,
+            "Vol_Forecast_1D": float(fh.get("1-Day Ahead (Ann Vol)", hist_vol)),
+            "Vol_Forecast_5D": float(fh.get("5-Day Ahead (Ann Vol)", hist_vol)),
+            "Vol_Forecast_21D": float(fh.get("21-Day Ahead (Ann Vol)", hist_vol)),
+        })
+
+    return {
+        "table": pd.DataFrame(records).set_index("Asset"),
+        "garch_results": garch_results,
+        "cond_vol_curves": cond_vol_curves
+    }
+
+
+def compute_module5_market_sensitivity(
+    returns: pd.DataFrame,
+    benchmark_col: str = "^NSEI",
+    sector_col: Optional[str] = None,
+    rf: float = 0.065
+) -> pd.DataFrame:
+    """
+    Module 5: Market Sensitivity Analysis
+    Computes Market Beta (vs NIFTY 50), Sector Beta, Jensen's Alpha,
+    Upside & Downside Capture Ratios (%), Capture Spread, and Bull/Bear Beta.
+    """
+    r_mkt = returns[benchmark_col].dropna() if benchmark_col in returns.columns else None
+    r_sec = returns[sector_col].dropna() if (sector_col and sector_col in returns.columns) else None
+    records = []
+
+    for col in returns.columns:
+        r = returns[col].dropna()
+        ann_ret = float(r.mean() * 252.0)
+
+        beta_mkt = 1.0
+        corr_mkt = 1.0 if col == benchmark_col else 0.75
+        jensen_alpha = 0.0
+        up_capture = 100.0
+        down_capture = 100.0
+        bull_beta = 1.0
+        bear_beta = 1.0
+
+        if r_mkt is not None and col != benchmark_col:
+            common = r.index.intersection(r_mkt.index)
+            if len(common) > 20:
+                ra, rb = r.loc[common], r_mkt.loc[common]
+                var_b = float(np.var(rb, ddof=1))
+                beta_mkt = float(np.cov(ra, rb)[0, 1] / (var_b + 1e-12))
+                corr_mkt = float(np.corrcoef(ra, rb)[0, 1])
+                mkt_ann_ret = float(rb.mean() * 252.0)
+                jensen_alpha = float(ann_ret - (rf + beta_mkt * (mkt_ann_ret - rf)))
+
+                up_mask = rb > 0
+                down_mask = rb < 0
+                if up_mask.sum() > 10:
+                    up_capture = float((ra[up_mask].mean() / (rb[up_mask].mean() + 1e-12)) * 100.0)
+                    bull_beta = float(np.cov(ra[up_mask], rb[up_mask])[0, 1] / (np.var(rb[up_mask], ddof=1) + 1e-12))
+                if down_mask.sum() > 10:
+                    down_capture = float((ra[down_mask].mean() / (rb[down_mask].mean() - 1e-12)) * 100.0)
+                    bear_beta = float(np.cov(ra[down_mask], rb[down_mask])[0, 1] / (np.var(rb[down_mask], ddof=1) + 1e-12))
+
+        beta_sec = 1.0
+        if r_sec is not None and col != sector_col:
+            common_s = r.index.intersection(r_sec.index)
+            if len(common_s) > 20:
+                ra_s, rs = r.loc[common_s], r_sec.loc[common_s]
+                beta_sec = float(np.cov(ra_s, rs)[0, 1] / (np.var(rs, ddof=1) + 1e-12))
+
+        records.append({
+            "Asset": col,
+            "Beta_NIFTY": float(beta_mkt),
+            "Beta_Sector": float(beta_sec),
+            "Corr_NIFTY": float(corr_mkt),
+            "Jensen_Alpha": float(jensen_alpha),
+            "Upside_Capture_Pct": float(up_capture),
+            "Downside_Capture_Pct": float(down_capture),
+            "Capture_Spread_Pct": float(up_capture - down_capture),
+            "Bull_Beta": float(bull_beta),
+            "Bear_Beta": float(bear_beta),
+        })
+
+    return pd.DataFrame(records).set_index("Asset")
+
+
+def compute_module6_stability_consistency(
+    returns: pd.DataFrame,
+    rf: float = 0.065
+) -> Dict[str, Any]:
+    """
+    Module 6: Stability & Consistency Analysis
+    Computes Daily & Monthly Win Rates, Rolling 63D Return Consistency, Rolling Sharpe Stability,
+    Skewness, Excess Kurtosis, Hurst Exponent, and Gain-to-Pain Ratio.
+    """
+    records = []
+    rolling_curves = {}
+    mar_daily = rf / 252.0
+
+    for col in returns.columns:
+        r = returns[col].dropna()
+        n = len(r)
+        if n < 25:
+            continue
+
+        daily_win = float(np.mean(r > 0.0) * 100.0)
+        roll_21 = r.rolling(21).sum().dropna()
+        monthly_win = float(np.mean(roll_21 > 0.0) * 100.0) if len(roll_21) > 0 else daily_win
+
+        roll_63 = r.rolling(63).sum().dropna()
+        consistency_63d = float(np.mean(roll_63 > 0.0) * 100.0) if len(roll_63) > 0 else monthly_win
+
+        roll_mean_63 = r.rolling(63).mean() * 252.0
+        roll_std_63 = r.rolling(63).std(ddof=1) * np.sqrt(252.0)
+        roll_sharpe = ((roll_mean_63 - rf) / (roll_std_63 + 1e-12)).dropna()
+        rolling_sharpe_std = float(roll_sharpe.std(ddof=1)) if len(roll_sharpe) > 5 else 1.0
+
+        skew = float(stats.skew(r))
+        kurt = float(stats.kurtosis(r))
+        hurst = _estimate_hurst_exponent(r.values)
+
+        neg_sum = float(np.sum(np.abs(r[r < 0.0])))
+        gain_to_pain = float(np.sum(r) / (neg_sum + 1e-12))
+
+        roll_pct = (np.exp(roll_63) - 1.0) * 100.0 if len(roll_63) > 0 else (np.exp(r) - 1.0) * 100.0
+        rolling_curves[col] = _downsample_series(roll_pct.values, 36)
+
+        records.append({
+            "Asset": col,
+            "Daily_Win_Rate_Pct": float(daily_win),
+            "Monthly_Win_Rate_Pct": float(monthly_win),
+            "Rolling_63D_Consistency_Pct": float(consistency_63d),
+            "Rolling_Sharpe_Std": float(rolling_sharpe_std),
+            "Skewness": float(skew),
+            "Excess_Kurtosis": float(kurt),
+            "Hurst_Exponent": float(hurst),
+            "Gain_to_Pain": float(gain_to_pain),
+        })
+
+    return {
+        "table": pd.DataFrame(records).set_index("Asset"),
+        "rolling_63d_curves": rolling_curves
+    }
+
+
+def compute_module7_liquidity_activity(
+    close: pd.DataFrame,
+    high: Optional[pd.DataFrame] = None,
+    low: Optional[pd.DataFrame] = None,
+    volume: Optional[pd.DataFrame] = None
+) -> Dict[str, Any]:
+    """
+    Module 7: Liquidity & Trading Activity Analysis
+    Computes 20D/63D ADV, Average Daily Turnover (INR Cr), Relative Volume Ratio (RVOL),
+    Amihud Illiquidity Ratio, Volume Coefficient of Variation, and High-Low Spread Proxy %.
+    """
+    returns = compute_log_returns(close)
+    records = []
+    volume_20d_series = {}
+
+    for col in close.columns:
+        c = close[col].dropna()
+        r = returns[col].reindex(c.index).fillna(0.0) if col in returns.columns else pd.Series(0.0, index=c.index)
+        if volume is not None and col in volume.columns:
+            v = volume[col].reindex(c.index).ffill().bfill().clip(lower=1.0)
+        else:
+            v = pd.Series(1_000_000.0, index=c.index)
+
+        adv_20 = float(v.tail(20).mean())
+        adv_63 = float(v.tail(63).mean())
+        turnover_inr = c * v
+        turnover_cr_series = turnover_inr / 1e7  # 1 Crore = 10^7 INR
+        avg_turnover_cr = float(turnover_cr_series.tail(20).mean())
+
+        recent_5d_vol = float(v.tail(5).mean())
+        rvol = float(recent_5d_vol / (adv_63 + 1e-12))
+
+        # Amihud Illiquidity: mean(|r_t| / Turnover_Cr_t) * 1000
+        amihud = float(np.mean(np.abs(r.tail(63).values) / np.maximum(turnover_cr_series.tail(63).values, 1e-3)) * 1000.0)
+        vol_cv = float(v.tail(63).std(ddof=1) / (adv_63 + 1e-12))
+
+        if high is not None and low is not None and col in high.columns and col in low.columns:
+            h = high[col].reindex(c.index).tail(20)
+            l = low[col].reindex(c.index).tail(20)
+            hl_spread = float(np.mean((h - l) / np.maximum(c.tail(20), 1e-6)) * 100.0)
+        else:
+            hl_spread = float(np.mean(np.abs(r.tail(20))) * 140.0)
+
+        # Normalize last 20D volume as ratio to 20D ADV for visualization
+        v20 = (v.tail(20) / (adv_20 + 1e-12)).values
+        volume_20d_series[col] = [round(float(x), 3) for x in v20]
+
+        records.append({
+            "Asset": col,
+            "ADV_20D": float(adv_20),
+            "ADV_63D": float(adv_63),
+            "Avg_Turnover_Cr": float(avg_turnover_cr),
+            "Relative_Volume_RVOL": float(rvol),
+            "Amihud_Illiquidity": float(amihud),
+            "Volume_CV": float(vol_cv),
+            "High_Low_Spread_Pct": float(hl_spread),
+        })
+
+    return {
+        "table": pd.DataFrame(records).set_index("Asset"),
+        "volume_20d_rvol": volume_20d_series
+    }
+
+
+def compute_module8_systematic_idiosyncratic(
+    returns: pd.DataFrame,
+    cond_vols: Optional[pd.DataFrame] = None,
+    benchmark_col: str = "^NSEI",
+    sector_col: Optional[str] = None,
+    max_lags: int = 2,
+    forecast_horizon: int = 10
+) -> Dict[str, Any]:
+    """
+    Module 8: Systematic & Idiosyncratic Risk Analysis
+    Decomposes Total Variance into Market Systematic Risk (R², beta * sigma_m) and
+    Idiosyncratic Risk (residual sigma_eps), integrated with Diebold-Yilmaz FEVD Spillover.
+    """
+    r_mkt = returns[benchmark_col].dropna() if benchmark_col in returns.columns else None
+    records = []
+
+    for col in returns.columns:
+        r = returns[col].dropna()
+        tot_vol = float(r.std(ddof=1) * np.sqrt(252.0))
+        r2 = 1.0 if col == benchmark_col else 0.50
+        sys_vol = tot_vol if col == benchmark_col else tot_vol * np.sqrt(0.50)
+        idio_vol = 0.0 if col == benchmark_col else tot_vol * np.sqrt(0.50)
+
+        if r_mkt is not None and col != benchmark_col:
+            common = r.index.intersection(r_mkt.index)
+            if len(common) > 20:
+                ra, rb = r.loc[common].values, r_mkt.loc[common].values
+                var_b = float(np.var(rb, ddof=1))
+                beta = float(np.cov(ra, rb)[0, 1] / (var_b + 1e-12))
+                alpha_d = float(np.mean(ra) - beta * np.mean(rb))
+                resid = ra - (alpha_d + beta * rb)
+                corr = float(np.corrcoef(ra, rb)[0, 1])
+                r2 = float(np.clip(corr ** 2, 0.0, 0.999))
+                sys_vol = float(abs(beta) * np.std(rb, ddof=1) * np.sqrt(252.0))
+                idio_vol = float(np.std(resid, ddof=1) * np.sqrt(252.0))
+
+        sys_var = sys_vol ** 2
+        idio_var = idio_vol ** 2
+        tot_var = max(1e-12, sys_var + idio_var)
+        sys_pct = (sys_var / tot_var) * 100.0
+        idio_pct = (idio_var / tot_var) * 100.0
+
+        records.append({
+            "Asset": col,
+            "Total_Vol": float(tot_vol),
+            "Market_R2": float(r2),
+            "Systematic_Vol": float(sys_vol),
+            "Idiosyncratic_Vol": float(idio_vol),
+            "Systematic_Risk_Pct": float(sys_pct),
+            "Idiosyncratic_Risk_Pct": float(idio_pct),
+        })
+
+    df_decomp = pd.DataFrame(records).set_index("Asset")
+
+    # Diebold-Yilmaz FEVD Spillover on constituent stocks + sector index
+    spillover_cols = [c for c in returns.columns if c != benchmark_col]
+    if len(spillover_cols) >= 2:
+        if cond_vols is not None and not cond_vols.empty and all(c in cond_vols.columns for c in spillover_cols):
+            spill_data = cond_vols[spillover_cols]
+        else:
+            spill_data = returns[spillover_cols].abs()
+        spillover_res = compute_fevd_spillover(spill_data, max_lags=max_lags, forecast_horizon=forecast_horizon)
+        df_decomp["FEVD_To_Others"] = df_decomp.index.map(spillover_res["to_others"]).fillna(0.0)
+        df_decomp["FEVD_From_Others"] = df_decomp.index.map(spillover_res["from_others"]).fillna(0.0)
+        df_decomp["FEVD_Net_Spillover"] = df_decomp.index.map(spillover_res["net_spillover"]).fillna(0.0)
+    else:
+        spillover_res = {"ssi": 0.0, "fevd_matrix": pd.DataFrame(), "spillover_table": pd.DataFrame(), "to_others": pd.Series(), "from_others": pd.Series(), "net_spillover": pd.Series()}
+        df_decomp["FEVD_To_Others"] = 0.0
+        df_decomp["FEVD_From_Others"] = 0.0
+        df_decomp["FEVD_Net_Spillover"] = 0.0
+
+    return {
+        "table": df_decomp,
+        "spillover": spillover_res
+    }
+
+
+def compute_qss_8pillar(
+    stock_cols: List[str],
+    mod1: pd.DataFrame,
+    mod2: pd.DataFrame,
+    mod3: pd.DataFrame,
+    mod4: pd.DataFrame,
+    mod5: pd.DataFrame,
+    mod6: pd.DataFrame,
+    mod7: pd.DataFrame,
+    mod8: pd.DataFrame,
+    weights: Optional[Dict[str, float]] = None
+) -> pd.DataFrame:
+    """
+    8-Pillar Quantitative Security Scoring (QSS):
+    Aggregates normalized Z-scores across all 8 evaluation modules:
+    1. Return Performance (15%): CAGR + 3M Momentum
+    2. Risk-Adjusted Performance (20%): Sharpe + Calmar + Sortino
+    3. Downside Risk Protection (15%): Lower CVaR_95 & Max Drawdown
+    4. Volatility Resilience (10%): Lower GARCH Persistence & Lower Vol
+    5. Market Sensitivity (15%): Jensen's Alpha + Upside-Downside Capture Spread
+    6. Stability & Consistency (10%): Rolling 63D Consistency & Lower Rolling Sharpe Std
+    7. Liquidity & Trading Activity (10%): Log Turnover (INR Cr) & Lower Amihud Illiquidity
+    8. Idiosyncratic Independence (5%): Lower Systemic FEVD Contagion & Higher Idiosyncratic Share
+    Outputs both QSS_Composite (Z-score) and QSS_Score_100 (0-100 scale) + Conviction Tier.
+    """
+    if weights is None:
+        weights = {
+            "return": 0.15,
+            "risk_adjusted": 0.20,
+            "downside": 0.15,
+            "volatility": 0.10,
+            "sensitivity": 0.15,
+            "stability": 0.10,
+            "liquidity": 0.10,
+            "idiosyncratic": 0.05,
+        }
+
+    def zscore(s: pd.Series) -> pd.Series:
+        std = s.std(ddof=1)
+        if std == 0 or np.isnan(std):
+            return pd.Series(0.0, index=s.index)
+        return (s - s.mean()) / std
+
+    idx = pd.Index(stock_cols, name="Asset")
+
+    # Pillar raw composite metrics aligned to stock_cols
+    p1_raw = 0.6 * mod1.loc[idx, "CAGR"] + 0.4 * mod1.loc[idx, "Ret_3M"]
+    p2_raw = 0.5 * mod2.loc[idx, "Sharpe_Ratio"] + 0.3 * mod2.loc[idx, "Sortino_Ratio"] + 0.2 * mod2.loc[idx, "Calmar_Ratio"]
+    p3_raw = -0.6 * mod3.loc[idx, "CVaR_95"] - 0.4 * mod3.loc[idx, "Max_Drawdown"].abs()
+    p4_raw = -0.6 * mod4.loc[idx, "Persistence"] - 0.4 * mod4.loc[idx, "Ann_Hist_Vol"]
+    p5_raw = 0.6 * mod5.loc[idx, "Jensen_Alpha"] + 0.4 * (mod5.loc[idx, "Capture_Spread_Pct"] / 100.0)
+    p6_raw = 0.6 * (mod6.loc[idx, "Rolling_63D_Consistency_Pct"] / 100.0) - 0.4 * mod6.loc[idx, "Rolling_Sharpe_Std"]
+    p7_raw = 0.6 * np.log1p(mod7.loc[idx, "Avg_Turnover_Cr"].clip(lower=0.0)) - 0.4 * mod7.loc[idx, "Amihud_Illiquidity"]
+    p8_raw = 0.6 * (mod8.loc[idx, "Idiosyncratic_Risk_Pct"] / 100.0) - 0.4 * (mod8.loc[idx, "FEVD_From_Others"] / 100.0)
+
+    z1 = zscore(p1_raw)
+    z2 = zscore(p2_raw)
+    z3 = zscore(p3_raw)
+    z4 = zscore(p4_raw)
+    z5 = zscore(p5_raw)
+    z6 = zscore(p6_raw)
+    z7 = zscore(p7_raw)
+    z8 = zscore(p8_raw)
+
+    total_w = sum(weights.values()) or 1.0
+    qss_z = (
+        (weights["return"] * z1 +
+         weights["risk_adjusted"] * z2 +
+         weights["downside"] * z3 +
+         weights["volatility"] * z4 +
+         weights["sensitivity"] * z5 +
+         weights["stability"] * z6 +
+         weights["liquidity"] * z7 +
+         weights["idiosyncratic"] * z8) / total_w
+    )
+    qss_score_100 = np.clip(50.0 + 18.0 * qss_z, 5.0, 99.0)
+
+    df_qss = pd.DataFrame({
+        "QSS_Score_100": qss_score_100,
+        "QSS_Composite": qss_z,
+        "Z_Return": z1,
+        "Z_RiskAdj": z2,
+        "Z_Downside": z3,
+        "Z_Volatility": z4,
+        "Z_Sensitivity": z5,
+        "Z_Stability": z6,
+        "Z_Liquidity": z7,
+        "Z_Idiosyncratic": z8,
+        "Sharpe": mod2.loc[idx, "Sharpe_Ratio"],
+        "Persistence": mod4.loc[idx, "Persistence"],
+        "CVaR_95": mod3.loc[idx, "CVaR_95"],
+        "Momentum": mod1.loc[idx, "Ret_3M"],
+    }, index=idx)
+
+    df_qss["QSS_Rank"] = df_qss["QSS_Score_100"].rank(ascending=False, method="first").astype(int)
+    n_tot = len(df_qss)
+
+    def _tier(rank: int) -> str:
+        pct = rank / max(1, n_tot)
+        if pct <= 0.20:
+            return "Strong Conviction (Tier 1)"
+        elif pct <= 0.40:
+            return "High Conviction (Tier 2)"
+        elif pct <= 0.60:
+            return "Moderate Conviction (Tier 3)"
+        elif pct <= 0.80:
+            return "Low Conviction (Tier 4)"
+        return "High Tail Risk / Avoid (Tier 5)"
+
+    df_qss["Conviction_Rating"] = [_tier(r) for r in df_qss["QSS_Rank"]]
+    return df_qss.sort_values("QSS_Rank")
+
+
+# ==============================================================================
 # PIPELINE ORCHESTRATOR
 # ==============================================================================
 
@@ -1127,104 +1820,85 @@ def run_full_pipeline(
 
 
 # ==============================================================================
-# INDIAN EQUITY SECTOR PIPELINE & CONSOLIDATED ASSESSMENT
+# INDIAN EQUITY SECTOR PIPELINE & CONSOLIDATED ASSESSMENT (8-MODULE EDITION)
 # ==============================================================================
 
 def generate_consolidated_industry_assessment(
     sector_name: str,
     sector_def: Dict[str, Any],
-    returns: pd.DataFrame,
-    risk_profile: pd.DataFrame,
-    vol_results: Dict[str, Any],
+    mod1: pd.DataFrame,
+    mod2: pd.DataFrame,
+    mod3: pd.DataFrame,
+    mod4: pd.DataFrame,
+    mod5: pd.DataFrame,
+    mod6: pd.DataFrame,
+    mod7: pd.DataFrame,
+    mod8: pd.DataFrame,
     spillover_result: Dict[str, Any],
     qss_rankings: pd.DataFrame,
-    mvo_backtest: Dict[str, Any],
     rf: float = 0.065
 ) -> Dict[str, Any]:
     """
-    Synthesize findings from all 5 econometric modules into an institutional
-    health, risk, volatility, and investment verdict for the chosen Indian sector.
+    Synthesize findings from all 8 quantitative evaluation modules and 8-pillar QSS
+    into an institutional verdict for the chosen Indian equity sector.
     """
     sec_idx = sector_def["sector_index"]
     mkt_idx = sector_def["benchmark_index"]
-    stock_cols = sector_def.get("active_stocks", [c for c in returns.columns if c not in [sec_idx, mkt_idx]])
+    stock_cols = sector_def.get("active_stocks", [c for c in mod1.index if c not in [sec_idx, mkt_idx]])
 
-    # 1. Macro Beta & Market Correlation
-    if sec_idx in returns.columns and mkt_idx in returns.columns:
-        r_sec = returns[sec_idx].dropna()
-        r_mkt = returns[mkt_idx].dropna()
-        common_idx = r_sec.index.intersection(r_mkt.index)
-        cov_val = np.cov(r_sec.loc[common_idx], r_mkt.loc[common_idx])[0, 1]
-        var_mkt = np.var(r_mkt.loc[common_idx], ddof=1)
-        beta_mkt = float(cov_val / (var_mkt + 1e-12))
-        corr_mkt = float(np.corrcoef(r_sec.loc[common_idx], r_mkt.loc[common_idx])[0, 1])
-    else:
-        beta_mkt = 1.0
-        corr_mkt = 0.75
+    # Macro Beta, Correlation & Alpha from Module 5
+    beta_mkt = float(mod5.loc[sec_idx, "Beta_NIFTY"]) if sec_idx in mod5.index else 1.0
+    corr_mkt = float(mod5.loc[sec_idx, "Corr_NIFTY"]) if sec_idx in mod5.index else 0.75
+    jensen_alpha = float(mod5.loc[sec_idx, "Jensen_Alpha"]) if sec_idx in mod5.index else 0.0
 
-    # 2. Sector Risk-Return Profile
-    if sec_idx in risk_profile.index:
-        sec_ret = float(risk_profile.loc[sec_idx, "Annualized Return"])
-        sec_vol = float(risk_profile.loc[sec_idx, "Annualized Volatility"])
-        sec_sharpe = float(risk_profile.loc[sec_idx, "Sharpe Ratio"])
-        sec_var = float(risk_profile.loc[sec_idx, "Parametric VaR (95%)"])
-        sec_cvar = float(risk_profile.loc[sec_idx, "Conditional VaR (95%)"])
-        sec_mdd = float(risk_profile.loc[sec_idx, "Max Drawdown"])
-    else:
-        sec_ret, sec_vol, sec_sharpe, sec_var, sec_cvar, sec_mdd = 0.15, 0.22, 0.40, 0.025, 0.038, -0.30
+    # Sector Return, Risk-Adjusted, Downside from Modules 1-3
+    sec_ret = float(mod1.loc[sec_idx, "Ann_Mean_Return"]) if sec_idx in mod1.index else 0.14
+    sec_cagr = float(mod1.loc[sec_idx, "CAGR"]) if sec_idx in mod1.index else sec_ret
+    sec_vol = float(mod4.loc[sec_idx, "Ann_Hist_Vol"]) if sec_idx in mod4.index else 0.20
+    sec_sharpe = float(mod2.loc[sec_idx, "Sharpe_Ratio"]) if sec_idx in mod2.index else 0.40
+    sec_cvar = float(mod3.loc[sec_idx, "CVaR_95"]) if sec_idx in mod3.index else 0.035
+    sec_mdd = float(mod3.loc[sec_idx, "Max_Drawdown"]) if sec_idx in mod3.index else -0.25
 
-    # Benchmark metrics
-    if mkt_idx in risk_profile.index:
-        mkt_ret = float(risk_profile.loc[mkt_idx, "Annualized Return"])
-        mkt_vol = float(risk_profile.loc[mkt_idx, "Annualized Volatility"])
-        mkt_sharpe = float(risk_profile.loc[mkt_idx, "Sharpe Ratio"])
-    else:
-        mkt_ret, mkt_vol, mkt_sharpe = 0.13, 0.15, 0.45
+    mkt_sharpe = float(mod2.loc[mkt_idx, "Sharpe_Ratio"]) if mkt_idx in mod2.index else 0.45
+    mkt_ret = float(mod1.loc[mkt_idx, "Ann_Mean_Return"]) if mkt_idx in mod1.index else 0.13
 
-    # Sector Jensen's Alpha
-    jensen_alpha = sec_ret - (rf + beta_mkt * (mkt_ret - rf))
+    # Volatility Clustering & Leverage from Module 4
+    avg_persistence = float(mod4.loc[stock_cols, "Persistence"].mean()) if all(c in mod4.index for c in stock_cols) else 0.90
+    avg_gamma = float(mod4.loc[stock_cols, "GARCH_Gamma"].mean()) if all(c in mod4.index for c in stock_cols) else 0.06
 
-    # 3. Volatility Clustering & Asymmetric Leverage
-    persistences = [v["persistence"] for k, v in vol_results.items() if k in stock_cols and "persistence" in v]
-    gammas = [v["gamma"] for k, v in vol_results.items() if k in stock_cols and "gamma" in v]
-    avg_persistence = float(np.mean(persistences)) if persistences else 0.92
-    avg_gamma = float(np.mean(gammas)) if gammas else 0.08
+    # Stability & Liquidity Averages from Modules 6 & 7
+    avg_consistency = float(mod6.loc[stock_cols, "Rolling_63D_Consistency_Pct"].mean()) if all(c in mod6.index for c in stock_cols) else 58.0
+    avg_turnover_cr = float(mod7.loc[stock_cols, "Avg_Turnover_Cr"].mean()) if all(c in mod7.index for c in stock_cols) else 450.0
+    avg_sys_share = float(mod8.loc[stock_cols, "Systematic_Risk_Pct"].mean()) if all(c in mod8.index for c in stock_cols) else 42.0
 
-    # 4. Systemic Connectedness (Diebold-Yilmaz SSI)
+    # Systemic Spillover from Module 8
     ssi_val = float(spillover_result.get("ssi", 50.0))
     net_spillover = spillover_result.get("net_spillover", pd.Series())
-    top_transmitters = net_spillover.sort_values(ascending=False).head(2).to_dict()
-    top_absorbers = net_spillover.sort_values().head(2).to_dict()
+    top_transmitters = net_spillover.sort_values(ascending=False).head(2).to_dict() if not net_spillover.empty else {}
+    top_absorbers = net_spillover.sort_values().head(2).to_dict() if not net_spillover.empty else {}
 
-    # 5. Stock Conviction Rankings (QSS)
+    # Stock Conviction Rankings (8-Pillar QSS)
     top_picks = qss_rankings[qss_rankings["QSS_Rank"] <= 2].index.tolist()
-    laggards = qss_rankings[qss_rankings["QSS_Rank"] >= len(qss_rankings) - 1].index.tolist()
+    laggards = qss_rankings[qss_rankings["QSS_Rank"] >= max(1, len(qss_rankings) - 1)].index.tolist()
 
-    # 6. Markowitz Optimization Out-of-Sample Performance
-    strat_prof = mvo_backtest.get("strategy_profile", pd.DataFrame())
-    tan_ret = float(strat_prof.loc["Tangency (Max Sharpe)", "Annualized Return"]) if "Tangency (Max Sharpe)" in strat_prof.index else 0.15
-    tan_sharpe = float(strat_prof.loc["Tangency (Max Sharpe)", "Sharpe Ratio"]) if "Tangency (Max Sharpe)" in strat_prof.index else 0.50
-    min_vol = float(strat_prof.loc["Minimum Variance", "Annualized Volatility"]) if "Minimum Variance" in strat_prof.index else 0.18
-    min_mdd = float(strat_prof.loc["Minimum Variance", "Max Drawdown"]) if "Minimum Variance" in strat_prof.index else -0.22
-
-    # 7. Strategic Verdict Formulation
-    if sec_sharpe > mkt_sharpe and jensen_alpha > 0 and ssi_val < 55.0:
+    # Strategic Verdict Formulation
+    if sec_sharpe > mkt_sharpe and jensen_alpha > 0 and ssi_val < 60.0:
         verdict = "OVERWEIGHT (STRUCTURALLY RESILIENT)"
         rationale = (
-            f"The {sector_name} sector exhibits superior risk-adjusted alpha ({jensen_alpha*100:+.2f}%) "
-            f"and contained internal systemic connectedness (SSI: {ssi_val:.1f}%), indicating solid organic momentum."
+            f"The {sector_name} sector delivers superior risk-adjusted alpha ({jensen_alpha*100:+.2f}%), "
+            f"strong 63D rolling consistency ({avg_consistency:.1f}%), and contained contagion (SSI: {ssi_val:.1f}%)."
         )
-    elif sec_sharpe >= mkt_sharpe * 0.8 and sec_mdd > mkt_ret - 0.40:
+    elif sec_sharpe >= mkt_sharpe * 0.75 and sec_mdd > -0.35:
         verdict = "NEUTRAL (BALANCED RISK-REWARD)"
         rationale = (
-            f"The {sector_name} sector trades in line with broader market fundamentals (Beta: {beta_mkt:.2f}, "
-            f"Corr: {corr_mkt:.2f}). Selective stock picking via QSS conviction tiers is advised."
+            f"The {sector_name} sector tracks broader market fundamentals (Beta: {beta_mkt:.2f}, Corr: {corr_mkt:.2f}) "
+            f"with ₹{avg_turnover_cr:.0f} Cr avg daily liquidity. Selective allocation via Tier-1 QSS leaders is recommended."
         )
     else:
-        verdict = "UNDERWEIGHT / DEFENSIVE (ELEVATED SYSTEMIC TAIL RISK)"
+        verdict = "UNDERWEIGHT / DEFENSIVE (ELEVATED TAIL RISK)"
         rationale = (
-            f"The {sector_name} sector displays elevated asymmetric downside vulnerability (Gamma: {avg_gamma:.4f}) "
-            f"and high internal spillover clustering (SSI: {ssi_val:.1f}%). Focus allocation on Minimum Variance."
+            f"The {sector_name} sector shows elevated downside vulnerability (Gamma: {avg_gamma:.4f}, CVaR: {sec_cvar*100:.2f}%) "
+            f"and systemic spillover clustering (SSI: {ssi_val:.1f}%). Favor high-stability, low-beta QSS constituents."
         )
 
     return {
@@ -1238,6 +1912,7 @@ def generate_consolidated_industry_assessment(
             "correlation_to_nifty": corr_mkt,
             "jensen_alpha": jensen_alpha,
             "annualized_return": sec_ret,
+            "cagr": sec_cagr,
             "annualized_volatility": sec_vol,
             "sharpe_ratio": sec_sharpe,
             "cvar_95": sec_cvar,
@@ -1248,6 +1923,11 @@ def generate_consolidated_industry_assessment(
             "average_leverage_gamma": avg_gamma,
             "asymmetric_leverage_active": avg_gamma > 0.04
         },
+        "stability_and_liquidity": {
+            "average_63d_consistency_pct": avg_consistency,
+            "average_daily_turnover_cr": avg_turnover_cr,
+            "average_systematic_share_pct": avg_sys_share
+        },
         "network_connectedness": {
             "systemic_spillover_index": ssi_val,
             "key_risk_transmitters": top_transmitters,
@@ -1256,12 +1936,6 @@ def generate_consolidated_industry_assessment(
         "conviction_stock_picks": {
             "tier1_top_conviction": top_picks,
             "laggards_high_tail_risk": laggards
-        },
-        "portfolio_guidance": {
-            "tangency_annualized_return": tan_ret,
-            "tangency_sharpe": tan_sharpe,
-            "minimum_variance_volatility": min_vol,
-            "minimum_variance_mdd": min_mdd
         }
     }
 
@@ -1269,104 +1943,114 @@ def generate_consolidated_industry_assessment(
 def run_sector_pipeline(
     sector_name: str = "Banking",
     rf: float = 0.065,
-    start_date: str = "2021-01-01",
-    end_date: Optional[str] = None
+    start_date: str = "2023-01-01",
+    end_date: Optional[str] = None,
+    preloaded_raw: Optional[pd.DataFrame] = None
 ) -> Dict[str, Any]:
     """
-    Execute the entire 5-module empirical quantitative pipeline dynamically
-    on any selected Indian equity sector (Banking, IT, Pharma, Auto, FMCG, Energy, Metals, etc.)
-    including its sectoral index and the NIFTY 50 benchmark.
+    Execute the complete 8-Module Quantitative Evaluation Pipeline + 8-Pillar QSS Scoring
+    on any selected Indian equity sector (Banking, IT, Pharma, Auto, FMCG, Energy, Metals, FinServices).
     """
     if im is None:
         raise ImportError("indian_markets module is required for dynamic sector analysis.")
 
-    # 1. Ingest Sector Universe
-    prices, sector_def = im.fetch_indian_market_data(sector_name, start_date=start_date, end_date=end_date)
+    # 1. Ingest OHLCV Sector Universe
+    ohlcv, sector_def = im.fetch_indian_market_ohlcv(
+        sector_name, start_date=start_date, end_date=end_date, preloaded_raw=preloaded_raw
+    )
+    prices = ohlcv["close"]
+    high = ohlcv["high"]
+    low = ohlcv["low"]
+    volume = ohlcv["volume"]
     returns = compute_log_returns(prices)
 
     sec_idx = sector_def["sector_index"]
     mkt_idx = sector_def["benchmark_index"]
     stock_cols = sector_def.get("active_stocks", [c for c in returns.columns if c not in [sec_idx, mkt_idx]])
 
-    # Module 1: Empirical Risk-Return Profiling across all stocks and indices
-    risk_profile = compute_risk_return_profile(returns, rf=rf)
+    # Module 1: Return Performance Analysis
+    mod1_res = compute_module1_return_performance(prices, returns, benchmark_col=mkt_idx, sector_col=sec_idx)
+    mod1_df = mod1_res["table"]
 
-    # Module 2: Volatility Dynamics (GJR-GARCH on all assets)
-    garch_results = {}
-    cond_vols = {}
-    persistence_map = {}
-    for col in returns.columns:
-        try:
-            fit = fit_garch_model(returns[col], model_type="GJR-GARCH")
-            garch_results[col] = fit
-            cond_vols[col] = fit["conditional_volatility"]
-            persistence_map[col] = fit["persistence"]
-        except Exception:
-            pass
+    # Module 2: Risk-Adjusted Performance Analysis
+    mod2_df = compute_module2_risk_adjusted(returns, mod1_df=mod1_df, benchmark_col=mkt_idx, rf=rf)
 
-    df_cond_vol = pd.DataFrame(cond_vols).dropna()
+    # Module 3: Downside Risk Analysis
+    mod3_res = compute_module3_downside_risk(returns, rf=rf, alpha=0.05)
+    mod3_df = mod3_res["table"]
 
-    # Compare GARCH vs EGARCH vs GJR-GARCH on Sector Index
+    # Module 4: Volatility Analysis (Hist + Parkinson + GJR-GARCH)
+    mod4_res = compute_module4_volatility_analysis(returns, high=high, low=low)
+    mod4_df = mod4_res["table"]
+    garch_results = mod4_res["garch_results"]
+    cond_vols = pd.DataFrame({
+        k: v["conditional_volatility"] for k, v in garch_results.items() if "conditional_volatility" in v
+    }).dropna()
     target_comp = sec_idx if sec_idx in returns.columns else returns.columns[0]
     vol_comparison = compare_volatility_models(returns[target_comp])
 
-    # Module 3: Systemic Volatility Spillover Matrix (Diebold-Yilmaz 2012)
-    # Estimate FEVD on constituent stocks + sector index
-    spillover_cols = [c for c in returns.columns if c != mkt_idx]
-    spillover_data = df_cond_vol[spillover_cols] if not df_cond_vol.empty and all(c in df_cond_vol.columns for c in spillover_cols) else returns[spillover_cols].abs()
-    spillover_result = compute_fevd_spillover(spillover_data, max_lags=2, forecast_horizon=10)
+    # Module 5: Market Sensitivity Analysis
+    mod5_df = compute_module5_market_sensitivity(returns, benchmark_col=mkt_idx, sector_col=sec_idx, rf=rf)
 
-    # Module 4: Quantitative Security Scoring (QSS on constituent stocks only)
-    stock_returns = returns[stock_cols]
-    stock_persistence = {k: v for k, v in persistence_map.items() if k in stock_cols}
-    qss_rankings = compute_qss(stock_returns, persistence_dict=stock_persistence, rf=rf)
+    # Module 6: Stability & Consistency Analysis
+    mod6_res = compute_module6_stability_consistency(returns, rf=rf)
+    mod6_df = mod6_res["table"]
 
-    # Module 5: Markowitz Optimization & Walk-Forward Backtesting (on constituent stocks)
-    mvo_backtest = walk_forward_backtest(stock_returns, lookback=252, rebalance_freq=21, rf=rf)
+    # Module 7: Liquidity & Trading Activity Analysis
+    mod7_res = compute_module7_liquidity_activity(prices, high=high, low=low, volume=volume)
+    mod7_df = mod7_res["table"]
+
+    # Module 8: Systematic & Idiosyncratic Risk Analysis + Diebold-Yilmaz FEVD
+    mod8_res = compute_module8_systematic_idiosyncratic(
+        returns, cond_vols=cond_vols, benchmark_col=mkt_idx, sector_col=sec_idx, max_lags=2, forecast_horizon=10
+    )
+    mod8_df = mod8_res["table"]
+    spillover_result = mod8_res["spillover"]
+
+    # 8-Pillar Quantitative Security Scoring (QSS) on constituent stocks
+    qss_rankings = compute_qss_8pillar(
+        stock_cols=stock_cols,
+        mod1=mod1_df, mod2=mod2_df, mod3=mod3_df, mod4=mod4_df,
+        mod5=mod5_df, mod6=mod6_df, mod7=mod7_df, mod8=mod8_df
+    )
 
     # Consolidated Industry Assessment
     assessment = generate_consolidated_industry_assessment(
         sector_name=sector_def["canonical_name"],
         sector_def=sector_def,
-        returns=returns,
-        risk_profile=risk_profile,
-        vol_results=garch_results,
+        mod1=mod1_df, mod2=mod2_df, mod3=mod3_df, mod4=mod4_df,
+        mod5=mod5_df, mod6=mod6_df, mod7=mod7_df, mod8=mod8_df,
         spillover_result=spillover_result,
         qss_rankings=qss_rankings,
-        mvo_backtest=mvo_backtest,
         rf=rf
     )
 
     return {
         "sector_name": sector_def["canonical_name"],
         "sector_definition": sector_def,
+        "ohlcv": ohlcv,
         "prices": prices,
         "returns": returns,
-        "module1_risk_profile": risk_profile,
-        "module2_garch_results": garch_results,
-        "module2_vol_comparison": vol_comparison,
-        "module3_spillover": spillover_result,
-        "module4_qss": qss_rankings,
-        "module5_mvo_backtest": mvo_backtest,
-        "consolidated_assessment": assessment
+        "module1_return": mod1_res,
+        "module2_risk_adjusted": mod2_df,
+        "module3_downside": mod3_res,
+        "module4_volatility": mod4_res,
+        "module4_vol_comparison": vol_comparison,
+        "module5_sensitivity": mod5_df,
+        "module6_stability": mod6_res,
+        "module7_liquidity": mod7_res,
+        "module8_systematic": mod8_res,
+        "qss": qss_rankings,
+        "consolidated_assessment": assessment,
     }
 
 
 if __name__ == "__main__":
-    print("Running Quant Engine Demonstration...")
-    results = run_full_pipeline()
-    print("\n--- Module 1: Risk-Return Profile ---")
-    print(results["module1_risk_profile"][["Annualized Return", "Annualized Volatility", "Sharpe Ratio", "Sortino Ratio", "Parametric VaR (95%)", "Conditional VaR (95%)"]].round(4))
-
-    print("\n--- Module 2: Volatility Model Comparison (Primary Asset) ---")
-    print(results["module2_vol_comparison"][["AIC", "BIC", "Alpha (Shock)", "Beta (GARCH)", "Gamma (Leverage)", "Persistence"]].round(4))
-
-    print("\n--- Module 3: Diebold-Yilmaz Spillover Table ---")
-    print(results["module3_spillover"]["spillover_table"].round(2))
-    print(f"\nSystemic Spillover Index (SSI): {results['module3_spillover']['ssi']:.2f}%")
-
-    print("\n--- Module 4: Quantitative Security Scoring (QSS) ---")
-    print(results["module4_qss"][["QSS_Composite", "QSS_Rank", "Conviction_Rating", "Sharpe", "Persistence", "CVaR_95"]].round(4))
-
-    print("\n--- Module 5: Walk-Forward Backtest Performance ---")
-    print(results["module5_mvo_backtest"]["strategy_profile"][["Cumulative Return", "Annualized Return", "Annualized Volatility", "Sharpe Ratio", "Max Drawdown"]].round(4))
+    print("Running 8-Module Quant Engine Demonstration...")
+    res = run_sector_pipeline(sector_name="Banking", rf=0.065)
+    print("\n--- Module 1: Return Performance ---")
+    print(res["module1_return"]["table"][["Ret_1M", "Ret_3M", "Ret_1Y", "CAGR", "Excess_vs_NIFTY"]].round(4))
+    print("\n--- Module 7: Liquidity & Trading Activity ---")
+    print(res["module7_liquidity"]["table"][["Avg_Turnover_Cr", "Relative_Volume_RVOL", "Amihud_Illiquidity", "High_Low_Spread_Pct"]].round(4))
+    print("\n--- 8-Pillar QSS Leaderboard ---")
+    print(res["qss"][["QSS_Rank", "QSS_Score_100", "QSS_Composite", "Conviction_Rating"]].round(4))
