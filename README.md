@@ -1,187 +1,125 @@
-# Antigravity Quant Terminal & Econometrics Engine (Indian Equity Market Edition)
+# Antigravity Quant Risk Terminal — 8-Module & 8-Pillar QSS Edition
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![Exchange](https://img.shields.io/badge/Exchange-NSE%20India%20%7C%20NIFTY%2050-orange.svg)](https://www.nseindia.com/)
-[![React](https://img.shields.io/badge/React-18-cyan.svg)](https://react.dev/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Econometrics](https://img.shields.io/badge/Econometrics-GARCH%20%7C%20VAR%20%7C%20FEVD%20%7C%20MVO-purple.svg)]()
+[![Dashboard](https://img.shields.io/badge/Dashboard-Zero--Dependency%20HTML5%20%2B%20SVG-00f2fe.svg)](dashboard.html)
+[![Econometrics](https://img.shields.io/badge/Econometrics-8%20Modules%20%7C%208--Pillar%20QSS%20%7C%20GJR--GARCH%20%7C%20FEVD-purple.svg)]()
 
-An institutional-grade, empirical quantitative risk terminal and econometric analytics engine dynamically covering the **entire Indian equity market (NSE)** across all major industry sectors.
-
-The platform provides a dynamic, industry-independent framework where selecting any industry (e.g. Banking, IT, Pharmaceuticals, Automobile, FMCG, Energy, Metals) automatically resolves its constituent equities, its sectoral benchmark index (e.g. NIFTY BANK, NIFTY IT, NIFTY PHARMA), and the overarching market benchmark (**NIFTY 50 — `^NSEI`**).
+An empirical quantitative risk terminal and multi-factor equity evaluation engine covering **8 major Indian NSE sectors (78 stocks + 8 sectoral indices + NIFTY 50 `^NSEI`)** using multi-year daily **OHLCV** (`Open`, `High`, `Low`, `Close`, `Volume`) data.
 
 ---
 
-## Supported Indian Equity Sectors
+## Documentation & Learning Books (PDF + LaTeX)
 
-| Sector / Industry | Sectoral Index | Key NSE Constituent Equities |
-| :--- | :--- | :--- |
-| **Banking** | `^NSEBANK` (NIFTY BANK) | HDFCBANK, ICICIBANK, SBIN, KOTAKBANK, AXISBANK, INDUSINDBK, BANKBARODA, PNB, FEDERALBNK, IDFCFIRSTB |
-| **Information Technology** | `^CNXIT` (NIFTY IT) | TCS, INFY, HCLTECH, WIPRO, LTIM, TECHM, PERSISTENT, COFORGE, MPHASIS, LTTS |
-| **Pharmaceuticals** | `^CNXPHARMA` (NIFTY PHARMA) | SUNPHARMA, DRREDDY, CIPLA, DIVISLAB, LUPIN, TORNTPHARM, ZYDUSLIFE, MANKIND, AUROPHARMA, ALKEM |
-| **Automobile** | `^CNXAUTO` (NIFTY AUTO) | TATAMOTORS, M&M, MARUTI, BAJAJ-AUTO, EICHERMOT, TVSMOTOR, HEROMOTOCO, BHARATFORG, ASHOKLEY, APOLLOTYRE |
-| **FMCG** | `^CNXFMCG` (NIFTY FMCG) | ITC, HINDUNILVR, NESTLEIND, BRITANNIA, TATACONSUM, GODREJCP, DABUR, MARICO, COLPAL, VBL |
-| **Energy & Utilities** | `^CNXENERGY` (NIFTY ENERGY) | RELIANCE, ONGC, NTPC, POWERGRID, COALINDIA, BPCL, IOC, GAIL, TATAPOWER, ADANIGREEN |
-| **Metals & Mining** | `^CNXMETAL` (NIFTY METAL) | TATASTEEL, JSWSTEEL, HINDALCO, VEDL, JINDALSTEL, NMDC, SAIL, NATIONALUM |
-| **Financial Services** | `NIFTY_FIN_SERVICE.NS` | BAJFINANCE, BAJAJFINSV, HDFCLIFE, SBILIFE, ICICIPRULI, MUTHOOTFIN, SHRIRAMFIN, CHOLAFIN |
-| **Market Benchmark** | **`^NSEI` (NIFTY 50)** | Overarching Indian equity market benchmark for macro beta & alpha estimation |
+All documentation books live in [`docs/`](docs/) as both **compiled PDFs** and **Overleaf-ready `.tex` LaTeX source files**:
+
+| Document | PDF | LaTeX Source | Contents |
+| :--- | :--- | :--- | :--- |
+| **Concept Learning Guide** | [Concept_Learning_Guide.pdf](docs/Concept_Learning_Guide.pdf) | [Concept_Learning_Guide.tex](docs/Concept_Learning_Guide.tex) | Beginner-to-institutional guide covering core finance basics (stocks, indices, mutual funds, ETFs, NAV, return, risk, compounding) and every concept/formula in Modules 1–8 & 8-Pillar QSS with small ₹ INR examples and real NSE data. |
+| **Project Architecture & Workflow** | [Project_Architecture_Workflow.pdf](docs/Project_Architecture_Workflow.pdf) | [Project_Architecture_Workflow.tex](docs/Project_Architecture_Workflow.tex) | End-to-end system architecture, OHLCV ingestion & synthetic fallback pipeline, file-by-file internals, JSON telemetry schemas, CLI & zero-dependency dashboard workflow, and test/deployment guide. |
 
 ---
 
-## 5-Module Econometric Core Pipeline
+## Supported Indian Equity Sectors (78 NSE Equities)
 
-The framework executes five institutional econometric layers dynamically on any selected industry:
+| Sector / Industry | Sectoral Index | Count | Key NSE Constituent Equities |
+| :--- | :--- | :---: | :--- |
+| **Banking** | `^NSEBANK` (NIFTY BANK) | 12 | HDFCBANK, ICICIBANK, SBIN, KOTAKBANK, AXISBANK, INDUSINDBK, BANKBARODA, PNB, FEDERALBNK, IDFCFIRSTB, AUBANK, BANDHANBNK |
+| **IT** | `^CNXIT` (NIFTY IT) | 10 | TCS, INFY, HCLTECH, WIPRO, LTIM, TECHM, PERSISTENT, COFORGE, MPHASIS, LTTS |
+| **Pharmaceuticals** | `^CNXPHARMA` (NIFTY PHARMA) | 10 | SUNPHARMA, DRREDDY, CIPLA, DIVISLAB, LUPIN, TORNTPHARM, ZYDUSLIFE, MANKIND, AUROPHARMA, ALKEM |
+| **Automobile** | `^CNXAUTO` (NIFTY AUTO) | 10 | TATAMOTORS, M&M, MARUTI, BAJAJ-AUTO, EICHERMOT, TVSMOTOR, HEROMOTOCO, BHARATFORG, ASHOKLEY, APOLLOTYRE |
+| **FMCG** | `^CNXFMCG` (NIFTY FMCG) | 10 | ITC, HINDUNILVR, NESTLEIND, BRITANNIA, TATACONSUM, GODREJCP, DABUR, MARICO, COLPAL, VBL |
+| **Energy** | `^CNXENERGY` (NIFTY ENERGY) | 10 | RELIANCE, ONGC, NTPC, POWERGRID, COALINDIA, BPCL, IOC, GAIL, TATAPOWER, ADANIGREEN |
+| **Metals** | `^CNXMETAL` (NIFTY METAL) | 8 | TATASTEEL, JSWSTEEL, HINDALCO, VEDL, JINDALSTEL, NMDC, SAIL, NATIONALUM |
+| **Financial Services** | `NIFTY_FIN_SERVICE.NS` | 8 | BAJFINANCE, BAJAJFINSV, HDFCLIFE, SBILIFE, ICICIPRULI, MUTHOOTFIN, SHRIRAMFIN, CHOLAFIN |
+| **Market Benchmark** | **`^NSEI` (NIFTY 50)** | — | Overarching Indian equity market benchmark for beta, alpha, capture, and $R^2$ |
 
-1. **Module 1 — Empirical Risk-Return Profiling**:
-   - Continuously compounded log returns: $r_t = \ln(P_t / P_{t-1})$
-   - Annualized Mean Return ($\mu_{\text{ann}} = \mu_{\text{daily}} \times 252$) and Total Volatility ($\sigma_{\text{ann}} = \sigma_{\text{daily}} \times \sqrt{252}$)
-   - Sharpe Ratio $\frac{\mu_{\text{ann}} - r_f}{\sigma_{\text{ann}}}$ and Sortino Ratio $\frac{\mu_{\text{ann}} - r_f}{\sigma_{\text{down}}}$ (with Indian G-Sec $r_f = 6.5\%$)
-   - Parametric 95% 1-Day VaR: $1.64485 \sigma_d - \mu_d$
-   - Historical 95% 1-Day VaR: $-q_{0.05}(r)$
-   - 95% Conditional VaR (Expected Shortfall): $-\mathbb{E}[r_t \mid r_t \le - \text{VaR}_{0.95}^{\text{hist}}]$
+---
 
-2. **Module 2 — Dynamic Volatility Forecasting & Asymmetric Leverage**:
-   - GARCH(1,1), EGARCH(1,1), and GJR-GARCH(1,1,1)
-   - Calibrates asymmetric leverage shock parameter $\gamma$ (market decline volatility response)
-   - Volatility Persistence: $P = \alpha + \beta + \frac{\gamma}{2}$
-   - Shock Half-life: $T_{1/2} = \frac{\ln(0.5)}{\ln(P)}$
-   - Term structure forecasting (1-day, 5-day, 10-day, 21-day annualized forward volatility)
+## 8-Module Quantitative Evaluation Framework
 
-3. **Module 3 — Systemic Volatility Spillover (Diebold-Yilmaz 2012)**:
-   - Order-invariant Generalized Forecast Error Variance Decomposition (GFEVD) via $\text{VAR}(2)$
-   - $N \times N$ volatility adjacency matrix $\tilde{\theta}_{ij}(H)$
-   - Directional spillovers **From-Others** ($\mathcal{S}_{i \leftarrow \bullet}$), **To-Others** ($\mathcal{S}_{\bullet \leftarrow i}$), and **Net Spillover** ($\mathcal{S}_i^{\text{net}}$)
-   - Sector Systemic Spillover Index (SSI) quantifying internal network fragility
+| Module | Function (`quant_engine.py`) | Core Quantitative Metrics | Dashboard Visualizations (SVG) |
+| :--- | :--- | :--- | :--- |
+| **1. Return Performance** | `compute_module1_return_performance` | 1D, 1M, 3M, 6M, 1Y returns, Cumulative Return, CAGR, Ann Mean Return, Excess vs. NIFTY 50 & Sector Index | Cumulative Normalized Trajectory (Stock vs Sector vs NIFTY) + Multi-Horizon Return Bars |
+| **2. Risk-Adjusted Performance** | `compute_module2_risk_adjusted` | Sharpe, Sortino, Calmar, Treynor, Information Ratio, Omega Ratio | Risk-Return Efficiency Frontier Scatter + Sharpe Comparison Bars |
+| **3. Downside Risk** | `compute_module3_downside_risk` | Parametric VaR (95%), Historical VaR (95% & 99%), CVaR (95%), Max Drawdown, Ulcer Index, Downside Semi-Dev | Underwater Drawdown Curve + VaR vs. CVaR Tail Loss Bars |
+| **4. Volatility** | `compute_module4_volatility_analysis` | Historical Ann Vol, Parkinson High-Low Range Vol, GJR-GARCH(1,1,1) ($\alpha, \beta, \gamma$, Persistence $P$), Shock Half-Life, 1D/5D/21D Forecasts | Conditional GJR-GARCH Volatility Regime Curve + Persistence & Leverage Bars |
+| **5. Market Sensitivity** | `compute_module5_market_sensitivity` | Market Beta ($\beta_{\text{NIFTY}}$), Sector Beta, Corr, Jensen's Alpha, Upside/Downside Capture %, Capture Spread, Bull/Bear Beta | Upside vs. Downside Capture Quadrant Scatter + Market Beta Exposure Bars |
+| **6. Stability & Consistency** | `compute_module6_stability_consistency` | Daily/Monthly Win Rate %, Rolling 63D Consistency %, Rolling Sharpe Std, Skewness, Excess Kurtosis, Hurst Exponent, Gain-to-Pain | Rolling 63D Return Trajectory + Consistency Score Bars |
+| **7. Liquidity & Trading Activity** | `compute_module7_liquidity_activity` | 20D/63D ADV, Avg Daily Turnover (₹ Cr), RVOL (5D/63D), Amihud Illiquidity Ratio, Volume CV, High-Low Spread Proxy % | Liquidity Depth (Log Turnover) vs. Amihud Scatter + 20D RVOL Bars |
+| **8. Systematic & Idiosyncratic Risk** | `compute_module8_systematic_idiosyncratic` | Market $R^2$, Systematic Vol, Idiosyncratic Vol, Variance Split (%), Diebold-Yilmaz FEVD To/From/Net & Sector SSI (%) | 100% Stacked Variance Decomposition Bars + FEVD Directional Spillover & Heatmap Matrix |
 
-4. **Module 4 — Quantitative Security Scoring (QSS)**:
-   - Dynamic multi-factor cross-sectional conviction ranking:
-     $$\text{QSS}_i = 0.35 Z_{\text{Sharpe}} + 0.20 Z_{\text{LowPersistence}} + 0.25 Z_{\text{TailProtection}} + 0.20 Z_{\text{Momentum}}$$
-   - Assigns equities into 5 conviction tiers (*Tier 1: Strong Conviction* to *Tier 5: High Tail Risk / Caution*)
+---
 
-5. **Module 5 — Markowitz Portfolio Optimization (MVO) & Walk-Forward Backtesting**:
-   - Tangency Max Sharpe vs. Global Minimum Variance (GMV) vs. Sector Equal-Weight vs. NIFTY 50
-   - Rolling in-sample window ($L = 252$ trading days) with monthly out-of-sample rebalancing ($\Delta t = 21$ trading days)
-   - Evaluates cumulative out-of-sample NAV paths (Base = ₹100.00), Sharpe ratios, and drawdowns.
+## 8-Pillar Quantitative Security Scoring (QSS)
 
-6. **Consolidated Industry Assessment Generator**:
-   - Automated synthesis of sector health, macro beta relative to NIFTY 50, Jensen's Alpha, internal spillover fragility (SSI), volatility persistence, top QSS conviction leaders, and strategic allocation verdict (*Overweight*, *Neutral*, *Underweight*).
+`compute_qss_8pillar()` cross-sectionally Z-scores all 8 evaluation pillars and combines them into both a **composite Z-score** and an intuitive **0–100 QSS Score** (`50 + 18 × Z`, clipped to `[5, 99]`):
+
+| Pillar | Default Weight | Underlying Metrics |
+| :--- | :---: | :--- |
+| **1. Return Performance** | `15%` | 60% CAGR + 40% 3M Momentum |
+| **2. Risk-Adjusted Performance** | `20%` | 50% Sharpe + 30% Sortino + 20% Calmar |
+| **3. Downside Risk Protection** | `15%` | Lower CVaR (95%) & Lower \|Max Drawdown\| |
+| **4. Volatility Resilience** | `10%` | Lower GJR-GARCH Persistence & Lower Historical Vol |
+| **5. Market Sensitivity** | `15%` | 60% Jensen's Alpha + 40% Capture Spread |
+| **6. Stability & Consistency** | `10%` | Higher 63D Consistency & Lower Rolling Sharpe Std |
+| **7. Liquidity & Trading Activity** | `10%` | Higher log(1 + Turnover ₹ Cr) & Lower Amihud Illiquidity |
+| **8. Idiosyncratic Independence** | `5%` | Higher Idiosyncratic Share % & Lower FEVD From-Others |
+
+The dashboard includes **live interactive sliders** for all 8 pillar weights so you can dynamically re-rank every stock in real time.
 
 ---
 
 ## Project Structure
 
-```
+```text
 antigravity-quant-risk-terminal/
-├── indian_markets.py        # Indian Equity Sector Taxonomy & Universe Resolver
-├── quant_engine.py          # Core Econometric Engine (Modules 1-5 + Sector Pipeline)
-├── terminal.py              # Interactive Indian Equity CLI Terminal
-├── App.jsx                  # Institutional Web UI Dashboard with Sector Selector
-├── dashboard.html           # Standalone Zero-Dependency HTML5 Terminal Dashboard
-├── index.html               # Web Terminal Shell
-├── main.jsx                 # React root mount
-├── package.json             # Frontend dependencies & scripts
-├── test_quant_engine.py     # Comprehensive Unit & Econometric Test Suite (7/7 passing)
-├── requirements.txt         # Python Package Requirements
-├── REPORT.md                # Institutional Quantitative Empirical Research Report
-├── ARCHITECTURE.md          # Technical Architecture & Mermaid Sequence Flows
-└── README.md                # System Documentation & Mathematical Specifications
+├── indian_markets.py          # 8-sector NSE taxonomy + OHLCV ingestion & synthetic fallback
+├── quant_engine.py            # 8 evaluation modules, GJR-GARCH/VAR NumPy fallbacks & 8-pillar QSS
+├── update_market_data.py      # Batch 2Y OHLCV fetcher & JSON telemetry exporter
+├── terminal.py                # Interactive CLI (--sector, --module 1..8|qss|all, --rf)
+├── dashboard.html             # Standalone zero-dependency HTML5/JS/SVG dashboard
+├── App.jsx                    # Synchronized React component mirror
+├── launch_dashboard.py        # Local HTTP server launcher (http://localhost:8000/dashboard.html)
+├── run_dashboard.bat          # Windows one-click launcher
+├── market_data.json           # Live/EOD OHLCV quote snapshots for all 87 tickers
+├── sectors_config.json        # Precomputed 8-module metrics, FEVD matrices & curves
+├── test_quant_engine.py       # Unit & integration test suite
+├── ARCHITECTURE.md            # Technical architecture overview
+├── REPORT.md                  # Empirical 8-module summary report
+└── docs/
+    ├── Concept_Learning_Guide.pdf
+    ├── Concept_Learning_Guide.tex
+    ├── Project_Architecture_Workflow.pdf
+    ├── Project_Architecture_Workflow.tex
+    └── generate_docs.py       # Reproducible PDF & diagram generator (matplotlib + fpdf)
 ```
 
 ---
 
-## Quickstart & Local Execution
+## Quick Start
 
-### 1. Requirements Installation
 ```bash
+# 1. Install Python dependencies
 pip install -r requirements.txt
-```
 
-### 2. List Supported Indian Sectors
-```bash
-python terminal.py --list-sectors
-```
-
-### 3. Run Sector Analysis via CLI
-Execute analysis on any sector with one command:
-```bash
-# Banking Sector (NIFTY BANK)
-python terminal.py --sector Banking
-
-# IT Sector (NIFTY IT)
-python terminal.py --sector IT
-
-# Pharmaceuticals Sector (NIFTY PHARMA)
-python terminal.py --sector Pharma
-
-# Automobile Sector (NIFTY AUTO)
-python terminal.py --sector Auto
-
-# FMCG Sector (NIFTY FMCG)
-python terminal.py --sector FMCG
-
-# Energy Sector (NIFTY ENERGY)
-python terminal.py --sector Energy
-
-# Metals Sector (NIFTY METAL)
-python terminal.py --sector Metals
-```
-
-### 4. Live Market Telemetry & Automated Daily Refresh
-To refresh all 78 constituent equities and 8 sectoral benchmarks with end-of-day (EOD) market quotes from the National Stock Exchange of India (NSE):
-```bash
+# 2. Refresh 2-year OHLCV data & compute all 8 modules + 8-pillar QSS
 python update_market_data.py
-```
-This updates `market_data.json` and `sectors_config.json`. The automated daily update is scheduled to run at **23:55 IST** via Windows Task Scheduler (`AntigravQuantMarketUpdate`).
 
-### 5. Run Automated Unit Tests
-```bash
+# 3. Launch the interactive dashboard (or double-click run_dashboard.bat on Windows)
+python launch_dashboard.py
+
+# 4. Run CLI evaluation for any sector / module
+python terminal.py --sector Banking --module all
+python terminal.py --sector IT --module qss
+python terminal.py --sector Pharma --module 7
+
+# 5. Run automated tests
 python -m unittest test_quant_engine.py -v
-```
-
-### 6. Launch the Interactive Web Dashboard
-- **Zero-Dependency Mode**: Double-click [`dashboard.html`](file:///d:/Project/antigravity-quant-risk-terminal/dashboard.html) in any web browser.
-- **Vite React Dev Server**:
-  ```bash
-  npm install
-  npm run dev
-  ```
-- **Features in Dashboard**:
-  - Live EOD Telemetry with automatic update timestamp
-  - Real-time stock search and filtering across all 78 constituents
-  - Rich interactive SVG charts in every module:
-    - **Assessment**: Cross-sector macro beta comparison & SSI contagion ranking
-    - **Module 1**: Interactive Risk-Return frontier scatter & 95% VaR vs. CVaR downside exposure
-    - **Module 2**: Volatility persistence bars (with $P=0.95$ threshold) & asymmetric leverage $\gamma$
-    - **Module 3**: Directional "To/From-Others" spillovers & full generalized FEVD heatmap matrix
-    - **Module 4**: Cross-sectional QSS conviction rankings & 4-factor radar chart
-    - **Module 5**: Walk-forward out-of-sample cumulative NAV paths & MVO portfolio weights
-  - One-click **Download Institutional Report (CSV)** for all sectors and stocks.
-
----
-
-## Python API Usage
-
-```python
-from quant_engine import run_sector_pipeline
-
-# Dynamically analyze any Indian sector
-results = run_sector_pipeline(sector_name="Banking", rf=0.065)
-
-# 1. Consolidated Industry Assessment
-assessment = results["consolidated_assessment"]
-print("Verdict:", assessment["verdict"])
-print("Beta to NIFTY 50:", assessment["macro_metrics"]["beta_to_nifty"])
-print("Sector SSI:", assessment["network_connectedness"]["systemic_spillover_index"])
-print("Top QSS Picks:", assessment["conviction_stock_picks"]["tier1_top_conviction"])
-
-# 2. Risk-Return Profile (Stocks + NIFTY BANK + NIFTY 50)
-print(results["module1_risk_profile"][["Annualized Return", "Sharpe Ratio", "Conditional VaR (95%)"]])
-
-# 3. Markowitz Walk-Forward Strategy Comparison
-print(results["module5_mvo_backtest"]["strategy_profile"])
 ```
 
 ---
 
 ## License
-MIT License. Tailored for quantitative investment management in Indian Equity Markets.
+
+MIT License.

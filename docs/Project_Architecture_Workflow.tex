@@ -1,0 +1,141 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{accent}{HTML}{0284C7}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  pdftitle={Antigravity Quant Risk Terminal - Project Architecture and Workflow},
+  pdfauthor={Antigravity Quant Risk Terminal}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Antigravity Quant Risk Terminal}
+\rhead{Project Architecture \& Workflow}
+\cfoot{\thepage}
+
+\newtcolorbox{infobox}[1]{
+  colback=softbg,
+  colframe=accent,
+  title=\textbf{#1},
+  fonttitle=\small\sffamily,
+  arc=3pt
+}
+
+\title{\textbf{Antigravity Quant Risk Terminal\\Project Architecture \& Workflow}\\[0.6em]
+\large End-to-End Engineering Specification:\\
+OHLCV Data Pipeline, 8-Module Econometric Engine,\\
+8-Pillar QSS Scoring, CLI \& Zero-Dependency Dashboard}
+\author{Antigravity Quant Risk Terminal — 8-Module Edition}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\chapter{System Overview}
+The \textbf{Antigravity Quant Risk Terminal} is a modular Python and zero-dependency HTML5/JS/SVG quantitative analytics platform for Indian equities (NSE). It evaluates \textbf{8 industry sectors}, \textbf{78 constituent stocks}, \textbf{8 sectoral indices}, and the \textbf{NIFTY 50 benchmark (\texttt{\^{}NSEI})} using a unified \textbf{8-module empirical pipeline} and an \textbf{8-pillar Quantitative Security Scoring (QSS)} model.
+
+\begin{infobox}{Key Design Principles}
+\begin{enumerate}
+  \item \textbf{Single Source of Truth:} All mathematical computations live inside \texttt{quant\_engine.py}. Both the CLI (\texttt{terminal.py}) and telemetry exporter (\texttt{update\_market\_data.py}) invoke the same \texttt{run\_sector\_pipeline()} orchestrator.
+  \item \textbf{Resilience First:} Missing/delisted tickers fall back to factor-aligned synthetic OHLCV; GARCH and VAR/FEVD fall back to pure NumPy engines when external libraries or optimizers fail.
+  \item \textbf{Zero-CDN Dashboard:} \texttt{dashboard.html} renders completely offline with vanilla JavaScript and inline SVG, eliminating CDN/Babel blank-screen failures.
+\end{enumerate}
+\end{infobox}
+
+\chapter{End-to-End Data \& Execution Workflow}
+\begin{enumerate}
+  \item \textbf{Batch Download:} \texttt{update\_market\_data.py} collects all 87 unique NSE tickers from \texttt{indian\_markets.py} and executes a single \texttt{yfinance} batch download (\texttt{period="2y"}, \texttt{interval="1d"}, \texttt{auto\_adjust=True}).
+  \item \textbf{OHLCV Alignment \& Fallback:} \texttt{fetch\_indian\_market\_ohlcv()} extracts \texttt{Close}, \texttt{High}, \texttt{Low}, and \texttt{Volume}. Any ticker with missing/delisted history (e.g., \texttt{TATAMOTORS.NS}, \texttt{LTIM.NS}) is seamlessly filled with factor-aligned synthetic OHLCV sharing the same trading date index.
+  \item \textbf{8-Module Computation:} \texttt{run\_sector\_pipeline()} runs Modules 1 through 8 sequentially, sharing log returns and GJR-GARCH conditional volatilities.
+  \item \textbf{8-Pillar QSS Scoring:} \texttt{compute\_qss\_8pillar()} computes cross-sectional Z-scores, composite Z-scores, 0--100 scores, and Conviction Tiers 1--5.
+  \item \textbf{Sector Assessment:} \texttt{generate\_consolidated\_industry\_assessment()} synthesizes macro beta, Jensen's alpha, consistency, liquidity, and spillover SSI into an institutional verdict (\emph{OVERWEIGHT}, \emph{NEUTRAL}, or \emph{UNDERWEIGHT}).
+  \item \textbf{Serialization:} \texttt{update\_market\_data.py} writes \texttt{market\_data.json} (latest OHLCV quotes) and \texttt{sectors\_config.json} (all 8-module metrics, 36-point SVG curves, and FEVD adjacency matrices).
+  \item \textbf{Presentation:} Users inspect results either via the CLI (\texttt{terminal.py}) or via the browser dashboard (\texttt{launch\_dashboard.py} serving \texttt{dashboard.html} on \texttt{http://localhost:8000}).
+\end{enumerate}
+
+\chapter{File-by-File Architecture}
+\begin{table}[h]
+\centering
+\caption{Repository File Responsibilities}
+\begin{tabular}{p{3.8cm}p{10.5cm}}
+\toprule
+\textbf{File} & \textbf{Role \& Key Functions} \\
+\midrule
+\texttt{indian\_markets.py} & Defines \texttt{INDIAN\_SECTORS} (8 sectors, 78 stocks). Implements \texttt{resolve\_sector()}, \texttt{get\_sector\_universe()}, \texttt{fetch\_indian\_market\_ohlcv()}, and \texttt{generate\_synthetic\_indian\_ohlcv()}. \\
+\texttt{quant\_engine.py} & Core econometric engine containing Modules 1--8, \texttt{\_fit\_numpy\_garch11()}, \texttt{\_fit\_numpy\_var()}, \texttt{compute\_qss\_8pillar()}, \texttt{generate\_consolidated\_industry\_assessment()}, and \texttt{run\_sector\_pipeline()}. \\
+\texttt{update\_market\_data.py} & Batch 2Y OHLCV fetcher and JSON exporter producing \texttt{market\_data.json} and \texttt{sectors\_config.json}. \\
+\texttt{terminal.py} & CLI application supporting \texttt{--sector}, \texttt{--module 1..8|qss|all}, \texttt{--rf}, and \texttt{--list-sectors}. \\
+\texttt{dashboard.html} & Standalone zero-dependency HTML5/JS/SVG dashboard with two workspaces: \emph{Overview \& QSS Scorecard} and \emph{8-Module Evaluation Lab}, plus CSV report export. \\
+\texttt{App.jsx} & Synchronized React component mirror of the 8-module \& 8-pillar QSS workspace. \\
+\texttt{launch\_dashboard.py} & Starts a lightweight local Python HTTP server on port 8000 and opens \texttt{dashboard.html}. \\
+\texttt{run\_dashboard.bat} & Windows one-click batch launcher invoking \texttt{launch\_dashboard.py}. \\
+\texttt{test\_quant\_engine.py} & Automated unit and integration tests for Modules 1--8, 8-pillar QSS, taxonomy, pipeline orchestration, and NumPy fallbacks. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Resilience \& Pure NumPy Fallbacks}
+\begin{itemize}
+  \item \textbf{GARCH Fallback (\texttt{\_fit\_numpy\_garch11}):} Whenever \texttt{arch} is absent or SLSQP throws a convergence failure, the engine executes an analytical variance recursion:
+  \[
+    \sigma_t^2 = \omega + (\alpha + \gamma \mathbb{I}_{\varepsilon_{t-1}<0})\varepsilon_{t-1}^2 + \beta \sigma_{t-1}^2
+  \]
+  and computes closed-form multi-step mean-reverting volatility forecasts.
+  \item \textbf{VAR / FEVD Fallback (\texttt{\_fit\_numpy\_var}):} Fits a ridge-regularized VAR($p$) model via $(X^\top X + \lambda I)^{-1}X^\top Y$, computes Wold moving-average matrices $\Phi_h$, and evaluates Pesaran--Shin (1998) Generalized FEVD.
+  \item \textbf{Offline UI Fallback:} \texttt{dashboard.html} contains embedded default data structures and immediately hydrates with live \texttt{sectors\_config.json} and \texttt{market\_data.json} when served over HTTP.
+\end{itemize}
+
+\chapter{Telemetry JSON Schemas}
+\section{\texttt{market\_data.json}}
+Contains \texttt{metadata} (\texttt{title}, \texttt{last\_updated}, \texttt{status}, \texttt{total\_assets}, \texttt{benchmark}, \texttt{supported\_sectors}) and \texttt{quotes} keyed by NSE ticker (\texttt{price}, \texttt{change\_pct}, \texttt{prev\_close}, \texttt{day\_high}, \texttt{day\_low}, \texttt{volume}).
+
+\section{\texttt{sectors\_config.json}}
+Keyed by canonical sector name. Each sector object stores:
+\begin{itemize}
+  \item Macro summary fields (\texttt{baseAlpha}, \texttt{baseBeta}, \texttt{corrNifty}, \texttt{secCagr}, \texttt{secSharpe}, \texttt{secMdd}, \texttt{avgConsistency}, \texttt{avgTurnoverCr}, \texttt{avgSysShare}, \texttt{ssi}, \texttt{verdict}, \texttt{rationale}).
+  \item Sector benchmark curves (\texttt{indexCurve}, \texttt{niftyCurve}).
+  \item \texttt{fevdMatrix} (\texttt{assets[]}, \texttt{rows[][]}).
+  \item \texttt{stocks[]} containing all metrics for Modules 1--8, QSS scores/ranks/tiers, and 5 compact chart trajectories (\texttt{normCurve}, \texttt{drawdownCurve}, \texttt{condVolCurve}, \texttt{rolling63dCurve}, \texttt{vol20dRvol}).
+\end{itemize}
+
+\chapter{Dashboard Workspaces \& Operations}
+\section{Overview \& QSS Scorecard}
+Displays the executive sector verdict, 6 macro KPI cards, 8 interactive pillar weight sliders (live re-ranking), QSS 0--100 horizontal bar chart, 8-axis SVG conviction radar for the focused security, and the complete QSS leaderboard table.
+
+\section{8-Module Evaluation Lab}
+Provides pill navigation across Modules 1--8 plus an \textbf{All 8 Modules} report view. Every module renders KPI cards, 2 inline SVG visualizations, and a sortable constituent comparison matrix. Module 8 additionally renders the empirical Generalized FEVD adjacency heatmap.
+
+\section{Operations Quick Reference}
+\begin{verbatim}
+# Refresh 2-year OHLCV telemetry & recompute all 8 modules
+python update_market_data.py
+
+# Run CLI for any sector and module (1-8, qss, or all)
+python terminal.py --sector Banking --module all
+python terminal.py --sector IT --module qss
+
+# Launch zero-dependency dashboard in default browser
+python launch_dashboard.py
+
+# Execute automated verification tests
+python -m unittest test_quant_engine.py -v
+\end{verbatim}
+
+\end{document}
