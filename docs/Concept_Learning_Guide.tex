@@ -1,5 +1,5 @@
 \documentclass[11pt,a4paper]{report}
-\usepackage[margin=0.85in]{geometry}
+\usepackage[margin=0.8in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -23,14 +23,14 @@
   colorlinks=true,
   linkcolor=accent,
   urlcolor=accent,
-  pdftitle={Antigravity Quant Risk Terminal - Concept Learning Guide},
+  pdftitle={Antigravity Quant Risk Terminal - Detailed Concept Learning and Modelling Guide},
   pdfauthor={Antigravity Quant Risk Terminal}
 }
 
 \pagestyle{fancy}
 \fancyhf{}
 \lhead{Antigravity Quant Risk Terminal}
-\rhead{Concept Learning Guide}
+\rhead{Concept Learning \& Econometric Modelling Guide}
 \cfoot{\thepage}
 
 \newtcolorbox{examplebox}[1]{
@@ -38,13 +38,34 @@
   colframe=accent,
   title=\textbf{#1},
   fonttitle=\small\sffamily,
-  arc=3pt
+  arc=3pt,
+  breakable
 }
 
-\title{\textbf{Quantitative Finance \& Risk Analytics\\Concept Learning Guide}\\[0.6em]
-\large From Market Basics (Stocks, Mutual Funds, Return \& Risk)\\
-to All 8 Evaluation Modules \& 8-Pillar QSS Scoring\\
-with Real Indian Equity (NSE) Worked Examples}
+\newtcolorbox{interpretbox}[1]{
+  colback=white,
+  colframe=good,
+  title=\textbf{#1},
+  fonttitle=\small\sffamily,
+  arc=3pt,
+  breakable
+}
+
+\newtcolorbox{pitfallbox}[1]{
+  colback=white,
+  colframe=warn,
+  title=\textbf{#1},
+  fonttitle=\small\sffamily,
+  arc=3pt,
+  breakable
+}
+
+\title{\textbf{Quantitative Finance, Risk Analytics \& Econometric Modelling}\\[0.4em]
+\Large Detailed Concept Learning \& Modelling Handbook\\[0.6em]
+\normalsize From Market Fundamentals (Stocks, Mutual Funds, ETFs, NAV, SIP, Return \& Risk)\\
+to All 8 Evaluation Modules, GJR-GARCH, CAPM, Hurst, VAR/FEVD Spillover,\\
+and 8-Pillar Quantitative Security Scoring (QSS)\\
+with Step-by-Step Derivations \& Real NSE Worked Examples}
 \author{Antigravity Quant Risk Terminal — 8-Module Edition}
 \date{December 2026}
 
@@ -54,337 +75,473 @@ with Real Indian Equity (NSE) Worked Examples}
 \newpage
 
 % ==============================================================================
-\chapter{Finance \& Indian Market Foundations}
+\part{Finance \& Indian Market Fundamentals}
 % ==============================================================================
+
+\chapter{How Equity Markets, Stocks \& Indices Work}
 
 \section{What Is a Stock (Share / Equity)?}
-A \textbf{stock} (or share) represents a tiny ownership slice of a company. When you buy a share of HDFC Bank on the National Stock Exchange (\textbf{NSE}), you become a partial owner of the bank. You can earn money in two ways:
+A \textbf{stock} (also called a \emph{share} or \emph{equity}) is a legal unit of partial ownership in a corporation. If a company has 100 crore shares outstanding and you purchase 1,000 shares, you own $\frac{1{,}000}{1{,}00{,}00{,}00{,}000} = 0.0001\%$ of that company's future profits and net assets.
+
+Equity holders earn returns through exactly two mechanisms:
 \begin{enumerate}
-  \item \textbf{Capital Appreciation:} Buying at a lower price and selling at a higher price.
-  \item \textbf{Dividends:} Cash profits distributed by the company to shareholders.
+  \item \textbf{Capital Appreciation (Price Gain):} Selling the share at a higher market price than the purchase price.
+  \item \textbf{Dividends:} Cash distributions paid by the company out of net profits. In quantitative modelling, we use \emph{adjusted close prices} (\texttt{auto\_adjust=True} in \texttt{yfinance}) so dividends and stock splits are baked into the price series without creating artificial jumps.
 \end{enumerate}
 
-\begin{examplebox}{Small Example: Buying a Share}
-You buy 10 shares of \texttt{ICICIBANK.NS} at Rs.\,1,500 each (total cost = Rs.\,15,000). One year later, the price reaches Rs.\,1,674. Your investment is worth Rs.\,16,740 — a profit of Rs.\,1,740, or $\frac{1{,}740}{15{,}000} = +11.60\%$ before dividends and taxes.
-\end{examplebox}
-
-\section{What Are Stock Exchanges \& Market Indices?}
+\begin{examplebox}{Worked Example: Total Return of an NSE Share}
+Suppose you buy 10 shares of \texttt{ICICIBANK.NS} at Rs.\,1,500 each:
 \begin{itemize}
-  \item \textbf{NSE / BSE:} Regulated Indian marketplaces where buyers and sellers trade shares electronically. In this project, NSE stock tickers end with \texttt{.NS} (e.g., \texttt{HDFCBANK.NS}, \texttt{TCS.NS}).
-  \item \textbf{Market Index:} A weighted basket of stocks that tracks the overall health of a market or industry.
-  \item \textbf{NIFTY 50 (\texttt{\^{}NSEI}):} Tracks 50 of India's largest, most liquid companies across sectors. It is the overarching \emph{market benchmark} in this terminal.
-  \item \textbf{Sectoral Indices:} Track one industry — e.g., \texttt{\^{}NSEBANK} (NIFTY BANK), \texttt{\^{}CNXIT} (NIFTY IT), \texttt{\^{}CNXPHARMA} (NIFTY PHARMA), \texttt{\^{}CNXAUTO} (NIFTY AUTO), \texttt{\^{}CNXFMCG} (NIFTY FMCG), \texttt{\^{}CNXENERGY} (NIFTY ENERGY), \texttt{\^{}CNXMETAL} (NIFTY METAL), and \texttt{NIFTY\_FIN\_SERVICE.NS}.
-\end{itemize}
-
-\section{What Is a Mutual Fund? (vs. ETF vs. Direct Stock)}
-A \textbf{Mutual Fund} pools money from thousands of investors and hires a professional fund manager to invest that pool into a diversified basket of stocks, bonds, or both.
-
-\begin{itemize}
-  \item \textbf{Direct Stock:} You choose individual companies yourself (high control, high single-company risk).
-  \item \textbf{Mutual Fund:} Professionals manage a basket of stocks for you. Bought/sold once a day at end-of-day \textbf{NAV} (Net Asset Value).
-  \item \textbf{ETF (Exchange-Traded Fund):} Similar basket (often tracking an index like NIFTY 50), but trades live on the exchange just like a stock.
-  \item \textbf{Active vs. Index Fund:} Active funds try to \emph{beat} the benchmark (generating positive Alpha $\alpha$); index funds simply \emph{copy} the benchmark at very low cost.
-\end{itemize}
-
-\begin{examplebox}{Small Example: Mutual Fund \& NAV}
-Suppose a mutual fund collects Rs.\,1,00,00,000 (Rs.\,1 Crore) from investors and holds 10 banking stocks worth Rs.\,1,00,00,000 after expenses. If there are 1,00,000 units issued:
-\[
-  \text{NAV} = \frac{\text{Total Assets} - \text{Liabilities}}{\text{Total Units}} = \frac{1{,}00{,}00{,}000}{1{,}00{,}000} = \text{Rs.\,100 per unit}.
-\]
-If you invest Rs.\,10,000, you receive $100$ units. If the underlying stocks rise by 15\%, the new NAV becomes Rs.\,115 and your holding grows to Rs.\,11,500.
-\end{examplebox}
-
-\section{SIP \& Compounding}
-A \textbf{SIP (Systematic Investment Plan)} invests a fixed rupee amount at regular intervals (e.g., monthly), automatically buying more units when prices are low and fewer when prices are high. \textbf{Compounding} means earning returns on both your original money and your previous profits:
-\[
-  FV = P \cdot (1 + r)^t.
-\]
-
-\begin{examplebox}{Small Example: Power of Compounding}
-Investing Rs.\,10,000 at 12\% per year for 3 years gives:
-$10{,}000 \times (1.12)^3 = \text{Rs.\,14,049.28}$ (not Rs.\,13,600, because year-2 and year-3 earn interest on earlier gains).
-\end{examplebox}
-
-\section{Return vs. Risk vs. Diversification}
-\begin{itemize}
-  \item \textbf{Return:} How much money an investment gains or loses over a period.
-  \item \textbf{Risk:} Uncertainty — how wildly the actual return can swing away from the expected return, especially on the downside.
-  \item \textbf{Risk-Free Rate ($r_f$):} The return earned with virtually zero default risk. In India, this terminal uses the 10-year Government Security (G-Sec) proxy, defaulted to \textbf{6.5\% per year}.
-  \item \textbf{Diversification:} ``Don't put all your eggs in one basket.'' Combining stocks that do not crash identically reduces \emph{company-specific} (idiosyncratic) risk.
-  \item \textbf{OHLCV Data:} Every trading day produces five numbers: \textbf{O}pen, \textbf{H}igh, \textbf{L}ow, \textbf{C}lose, and \textbf{V}olume (number of shares traded).
-\end{itemize}
-
-\begin{examplebox}{Small Example: Why Risk Matters Alongside Return}
-Stock A gains $+12\%$ smoothly every year. Stock B gains $+50\%$ one year and drops $-26\%$ the next. Stock B's \emph{average} return is $+12\%$, yet Rs.\,100 in Stock B becomes $100 \times 1.50 \times 0.74 = \text{Rs.\,111}$ while Stock A becomes Rs.\,125.44! High volatility quietly destroys compounded wealth (\emph{volatility drag}).
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 1: Return Performance Analysis}
-% ==============================================================================
-
-\section{Simple Return vs. Log Return}
-\begin{align}
-  R_t &= \frac{P_t - P_{t-1}}{P_{t-1}} = \frac{P_t}{P_{t-1}} - 1 \quad (\text{Simple Return}) \\
-  r_t &= \ln\!\left(\frac{P_t}{P_{t-1}}\right) \quad (\text{Log / Continuously Compounded Return})
-\end{align}
-Log returns are \emph{time-additive}: $r_{1\to T} = \sum_{t=1}^{T} r_t$, which makes econometric modeling (GARCH, VAR, rolling statistics) mathematically clean.
-
-\section{Multi-Horizon Returns, CAGR \& Excess Return}
-Using 252 trading days per year:
-\begin{align}
-  \text{CAGR} &= \left(\frac{P_T}{P_0}\right)^{252 / (N - 1)} - 1 \\
-  \mu_{\text{ann}} &= 252 \cdot \frac{1}{T}\sum_{t=1}^{T} r_t \\
-  \text{Excess Return vs.\ Benchmark} &= R_{\text{cum, stock}} - R_{\text{cum, bench}}
-\end{align}
-This terminal computes 1D (1 day), 1M (21 days), 3M (63 days), 6M (126 days), and 1Y (252 days) horizon returns, Cumulative Return, CAGR, Annualized Mean Return, and Excess Return vs.\ both NIFTY 50 and the Sector Index.
-
-\begin{examplebox}{Real NSE Example — Banking Sector (sectors\_config.json)}
-\begin{itemize}
-  \item \texttt{FEDERALBNK.NS}: 1Y Return $= +34.40\%$, 2Y CAGR $= +28.10\%$, Price $=$ Rs.\,345.90.
-  \item \texttt{PNB.NS}: 1M $= +9.00\%$, 3M $= +30.13\%$, 1Y $= +29.67\%$, 2Y CAGR $= +21.76\%$.
-  \item \texttt{ICICIBANK.NS}: 1Y $= +21.32\%$, 2Y CAGR $= +13.46\%$.
-  \item \texttt{HDFCBANK.NS}: 3M $= +23.42\%$, 1Y $= -11.84\%$, 2Y CAGR $= -2.08\%$.
-\end{itemize}
-\textbf{Takeaway:} Short-term momentum (3M) can disagree sharply with long-term compounding (CAGR) — always inspect multiple horizons.
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 2: Risk-Adjusted Performance Analysis}
-% ==============================================================================
-
-A high return achieved by taking extreme risk may be \emph{worse} than a moderate return achieved smoothly. Module 2 scores \emph{reward per unit of risk}.
-
-\section{Core Ratios}
-\begin{align}
-  \text{Sharpe} &= \frac{\mu_{\text{ann}} - r_f}{\sigma_{\text{ann}}}, &
-  \text{Sortino} &= \frac{\mu_{\text{ann}} - r_f}{\sigma_{\text{down}}} \\
-  \text{Calmar} &= \frac{\text{CAGR}}{|\text{Max Drawdown}|}, &
-  \text{Treynor} &= \frac{\mu_{\text{ann}} - r_f}{\beta} \\
-  \text{Information Ratio} &= \frac{\overline{r_i - r_m}\cdot 252}{\text{std}(r_i - r_m)\sqrt{252}}, &
-  \text{Omega} &= \frac{\sum \max(r_t - r_f/252,\,0)}{\sum \max(r_f/252 - r_t,\,0)}
-\end{align}
-
-\begin{itemize}
-  \item \textbf{Sharpe Ratio:} Total excess return per unit of total volatility. Higher is better; $> 1.0$ is strong.
-  \item \textbf{Sortino Ratio:} Like Sharpe, but penalizes \emph{only downside} volatility (upside surges are good!).
-  \item \textbf{Calmar Ratio:} Annual compounding speed relative to the worst peak-to-trough crash.
-  \item \textbf{Treynor Ratio:} Excess return per unit of \emph{market beta} (useful inside diversified portfolios).
-  \item \textbf{Information Ratio:} Consistency of outperforming NIFTY 50 per unit of tracking error.
-  \item \textbf{Omega Ratio:} Ratio of total gains above $r_f$ to total losses below $r_f$. Above $1.0$ means gains outweigh losses.
-\end{itemize}
-
-\begin{examplebox}{Real NSE Example — Banking Sector}
-\begin{itemize}
-  \item \texttt{FEDERALBNK.NS}: Sharpe $0.72$, Sortino $1.12$, Calmar $1.63$, Omega $1.14$ (strong efficiency).
-  \item \texttt{PNB.NS}: Sharpe $0.47$, Sortino $0.68$, Calmar $0.88$, Omega $1.08$.
-  \item \texttt{ICICIBANK.NS}: Sharpe $0.31$, Sortino $0.48$, Calmar $0.73$, Omega $1.06$.
-  \item \texttt{HDFCBANK.NS}: Sharpe $-0.42$, Sortino $-0.59$, Calmar $-0.07$, Omega $0.93$ (below 6.5\% $r_f$).
+  \item Initial investment: $10 \times 1{,}500 = \text{Rs.\,15,000}$.
+  \item One year later, price reaches Rs.\,1,674 and the bank pays Rs.\,10 dividend per share.
+  \item Ending value: $(10 \times 1{,}674) + (10 \times 10) = 16{,}740 + 100 = \text{Rs.\,16,840}$.
+  \item Total profit: Rs.\,1,840 $\Rightarrow$ Total Return $= \frac{1{,}840}{15{,}000} = +12.27\%$ (before brokerage and taxes).
 \end{itemize}
 \end{examplebox}
 
-% ==============================================================================
-\chapter{Module 3: Downside Risk Analysis}
-% ==============================================================================
-
-Downside risk measures focus strictly on \emph{how much you can lose when markets turn bad}.
-
-\section{Value at Risk (VaR), CVaR, Drawdown \& Ulcer Index}
-\begin{align}
-  \text{VaR}_{95\%}^{\text{param}} &= -(\mu_d + z_{0.05}\,\sigma_d), \qquad z_{0.05} \approx -1.64485 \\
-  \text{VaR}_{95\%}^{\text{hist}} &= -q_{0.05}(r), \qquad \text{VaR}_{99\%}^{\text{hist}} = -q_{0.01}(r) \\
-  \text{CVaR}_{95\%} &= -\mathbb{E}[r_t \mid r_t \le -\text{VaR}_{95\%}^{\text{hist}}] \\
-  DD_t &= \frac{W_t - \max_{s\le t} W_s}{\max_{s\le t} W_s}, \qquad \text{MDD} = \min_t DD_t \\
-  \text{Ulcer Index} &= \sqrt{\frac{1}{T}\sum_{t=1}^{T} DD_t^2}
-\end{align}
-
-\begin{examplebox}{Small Example: VaR vs. CVaR}
-You invest Rs.\,1,00,000. A 1-day 95\% VaR of $2.5\%$ means on 95 out of 100 normal days your loss should not exceed Rs.\,2,500. A 95\% CVaR (Expected Shortfall) of $3.5\%$ means \emph{on the worst 5\% of days when VaR breaks}, your average loss is Rs.\,3,500.
-\end{examplebox}
-
-\begin{examplebox}{Real NSE Example — Banking Sector}
+\section{Stock Exchanges (NSE/BSE) \& Ticker Conventions}
+A \textbf{stock exchange} is a regulated marketplace that matches buyers and sellers transparently, enforces settlement (T+1 in India), and prevents counterparty default.
 \begin{itemize}
-  \item \texttt{ICICIBANK.NS}: VaR 95\% $= 1.99\%$, CVaR 95\% $= 2.51\%$, MDD $= -18.37\%$, Ulcer $= 7.19\%$.
-  \item \texttt{FEDERALBNK.NS}: VaR 95\% $= 2.53\%$, CVaR 95\% $= 3.26\%$, MDD $= -17.29\%$, Ulcer $= 7.48\%$.
-  \item \texttt{PNB.NS}: VaR 95\% $= 2.82\%$, CVaR 95\% $= 3.88\%$, MDD $= -24.83\%$, Ulcer $= 10.52\%$.
-  \item \texttt{HDFCBANK.NS}: VaR 95\% $= 2.13\%$, CVaR 95\% $= 2.86\%$, MDD $= -31.74\%$, Ulcer $= 15.48\%$.
-\end{itemize}
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 4: Volatility Analysis}
-% ==============================================================================
-
-Volatility measures the size and clustering of price swings over time.
-
-\section{Historical, Parkinson \& GJR-GARCH(1,1,1) Models}
-\begin{align}
-  \sigma_{\text{hist}} &= \text{std}(r_t) \sqrt{252} \\
-  \sigma_{\text{Parkinson}} &= \sqrt{\frac{252}{4\ln 2} \cdot \frac{1}{T}\sum_{t=1}^{T} \left[\ln\!\left(\frac{H_t}{L_t}\right)\right]^2} \\
-  \sigma_t^2 &= \omega + \bigl(\alpha + \gamma \mathbb{I}_{\varepsilon_{t-1}<0}\bigr)\varepsilon_{t-1}^2 + \beta \sigma_{t-1}^2 \quad (\text{GJR-GARCH}) \\
-  P &= \alpha + \beta + \frac{\gamma}{2}, \qquad T_{1/2} = \frac{\ln(0.5)}{\ln(P)}
-\end{align}
-
-\begin{itemize}
-  \item \textbf{Parkinson Volatility} uses daily High and Low prices, capturing intraday swings missed by close-to-close returns.
-  \item \textbf{GJR-GARCH Leverage ($\gamma$):} When $\gamma > 0$, negative shocks (bad news) spike future volatility \emph{more} than equal-sized positive shocks.
-  \item \textbf{Persistence ($P$) \& Half-Life ($T_{1/2}$):} How long a volatility spike takes to fade halfway back to normal.
+  \item \textbf{NSE (National Stock Exchange of India):} Primary equity exchange tracked by this project. NSE tickers carry the \texttt{.NS} suffix (e.g., \texttt{HDFCBANK.NS}, \texttt{TCS.NS}, \texttt{SUNPHARMA.NS}).
+  \item \textbf{BSE (Bombay Stock Exchange):} India's oldest stock exchange (suffix \texttt{.BO}).
 \end{itemize}
 
-\begin{examplebox}{Real NSE Example — Banking Sector}
-\begin{itemize}
-  \item \texttt{HDFCBANK.NS}: Hist Vol $= 20.46\%$, Parkinson $= 17.29\%$, $P = 0.9924$, Half-Life $= 90.8$ days (slow shock decay).
-  \item \texttt{ICICIBANK.NS}: Hist Vol $= 19.66\%$, Parkinson $= 16.73\%$, $P = 0.9765$, Half-Life $= 29.1$ days.
-  \item \texttt{PNB.NS}: Hist Vol $= 28.02\%$, Parkinson $= 25.23\%$, $\gamma = +0.0742$, $P = 0.8988$, Half-Life $= 6.5$ days (fast decay).
-\end{itemize}
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 5: Market Sensitivity Analysis}
-% ==============================================================================
-
-\section{Beta, Jensen's Alpha \& Capture Ratios}
-\begin{align}
-  \beta_i &= \frac{\text{Cov}(r_i, r_m)}{\text{Var}(r_m)}, \qquad
-  \alpha_i = R_i - \bigl[r_f + \beta_i (R_m - r_f)\bigr] \\
-  \text{Upside Capture} &= \frac{\mathbb{E}[r_i \mid r_m > 0]}{\mathbb{E}[r_m \mid r_m > 0]} \times 100\%, \qquad
-  \text{Downside Capture} = \frac{\mathbb{E}[r_i \mid r_m < 0]}{\mathbb{E}[r_m \mid r_m < 0]} \times 100\% \\
-  \text{Capture Spread} &= \text{Upside Capture} - \text{Downside Capture}
-\end{align}
-
-\begin{itemize}
-  \item $\beta = 1.0$: Moves roughly 1:1 with NIFTY 50. $\beta > 1$: aggressive/amplified; $\beta < 1$: defensive.
-  \item $\alpha > 0$: Outperformed what CAPM predicted given its beta risk.
-  \item \textbf{Ideal Capture Asymmetry:} High Upside Capture ($>100\%$) and Low Downside Capture ($<100\%$).
-\end{itemize}
-
-\begin{examplebox}{Real NSE Example — Banking Sector}
-\begin{itemize}
-  \item \texttt{FEDERALBNK.NS}: Beta $0.80$, Alpha $+21.40\%$, Up Capture $90.5\%$, Down Capture $61.9\%$, Spread $+28.6\%$ (strong downside cushion!).
-  \item \texttt{PNB.NS}: Beta $1.13$, Alpha $+17.63\%$, Up Capture $128.3\%$, Down Capture $107.4\%$, Spread $+20.9\%$.
-  \item \texttt{HDFCBANK.NS}: Beta $1.13$, Alpha $-4.16\%$, Up Capture $112.1\%$, Down Capture $118.5\%$, Spread $-6.4\%$.
-\end{itemize}
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 6: Stability \& Consistency Analysis}
-% ==============================================================================
-
-Two stocks with the same return can feel completely different to hold. Module 6 measures how \emph{reliable and repeatable} performance has been.
-
-\section{Metrics}
-\begin{itemize}
-  \item \textbf{Daily / Monthly Win Rate:} Percentage of positive trading days or rolling 21-day windows.
-  \item \textbf{Rolling 63D Consistency:} Percentage of rolling 3-month (63-day) periods with positive return.
-  \item \textbf{Rolling Sharpe Std:} Standard deviation of rolling 63D Sharpe ratios (\emph{lower = more stable}).
-  \item \textbf{Skewness \& Excess Kurtosis:} Skew $< 0$ means occasional sharp drops; excess kurtosis $> 0$ means fat tails (extreme moves happen more often than a normal bell curve).
-  \item \textbf{Hurst Exponent ($H$):} $H > 0.5$ indicates trending/persistent behavior; $H \approx 0.5$ random walk; $H < 0.5$ mean-reverting.
-  \item \textbf{Gain-to-Pain Ratio:} $\frac{\sum r_t}{\sum |r_t^-|}$ — total net gain divided by total cumulative loss magnitude.
-\end{itemize}
-
-\begin{examplebox}{Real NSE Example — Banking Sector}
-\begin{itemize}
-  \item \texttt{FEDERALBNK.NS}: Daily Win $52.1\%$, 63D Consistency $74.4\%$, Hurst $0.605$, Gain-to-Pain $0.188$.
-  \item \texttt{PNB.NS}: Daily Win $52.9\%$, 63D Consistency $70.2\%$, Hurst $0.508$, Gain-to-Pain $0.125$.
-  \item \texttt{HDFCBANK.NS}: Daily Win $46.9\%$, 63D Consistency $45.3\%$, Skew $-0.02$, Kurtosis $2.05$.
-\end{itemize}
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 7: Liquidity \& Trading Activity Analysis}
-% ==============================================================================
-
-Liquidity answers: \emph{``Can I buy or sell this stock quickly without moving its price against myself?''}
-
-\section{Metrics}
-\begin{align}
-  \text{Turnover (Rs.\,Cr)} &= \frac{\text{Close} \times \text{Volume}}{10^7} \\
-  \text{RVOL} &= \frac{\overline{\text{Volume}}_{5\text{D}}}{\overline{\text{Volume}}_{63\text{D}}} \\
-  \text{Amihud Illiquidity} &= \text{mean}\!\left(\frac{|r_t|}{\text{Turnover}_t^{\text{Cr}}}\right) \times 10^3 \\
-  \text{HL Spread Proxy (\%)} &= \text{mean}\!\left(\frac{H_t - L_t}{C_t}\right) \times 100\%
-\end{align}
-
-\begin{examplebox}{Real NSE Example — Banking Sector}
-\begin{itemize}
-  \item \texttt{HDFCBANK.NS}: Avg Turnover $=$ Rs.\,2,911.88 Cr/day, Amihud $= 0.0053$, HL Spread $= 2.13\%$ (ultra-liquid institutional benchmark).
-  \item \texttt{ICICIBANK.NS}: Avg Turnover $=$ Rs.\,2,281.83 Cr/day, Amihud $= 0.0060$, HL Spread $= 1.96\%$.
-  \item \texttt{PNB.NS}: Avg Turnover $=$ Rs.\,532.65 Cr/day, RVOL $= 1.02\times$, Amihud $= 0.0544$.
-  \item \texttt{FEDERALBNK.NS}: Avg Turnover $=$ Rs.\,293.65 Cr/day, Amihud $= 0.0540$.
-\end{itemize}
-\end{examplebox}
-
-% ==============================================================================
-\chapter{Module 8: Systematic \& Idiosyncratic Risk Analysis}
-% ==============================================================================
-
-Every stock's total risk splits into two pieces:
+\section{Market Indices \& Free-Float Market-Cap Weighting}
+A \textbf{market index} summarizes the combined performance of a basket of companies as a single number. Most Indian indices (including NIFTY 50) use \textbf{free-float market capitalization weighting}:
 \begin{equation}
-  \sigma_i^2 = \underbrace{\beta_i^2 \sigma_m^2}_{\text{Systematic (Market Risk)}} + \underbrace{\sigma_{\varepsilon_i}^2}_{\text{Idiosyncratic (Company-Specific Risk)}}.
+  \text{Weight}_i = \frac{\text{Free-Float Shares}_i \times P_i}{\sum_{j=1}^{N} \text{Free-Float Shares}_j \times P_j}.
 \end{equation}
+Large, widely held companies carry bigger weights than smaller companies.
 
-\section{CAPM $R^2$ \& Diebold-Yilmaz FEVD Spillover}
 \begin{itemize}
-  \item \textbf{Market $R^2$:} Percentage of a stock's variance explained by NIFTY 50. High $R^2$ means the stock moves mostly with the macro tide.
-  \item \textbf{Idiosyncratic Share ($1 - R^2$):} Fraction driven by company-specific news, earnings, and management.
-  \item \textbf{Diebold-Yilmaz (2012) Generalized FEVD:} Using a VAR($p$) model, measures how much of asset $i$'s forecast error variance is transmitted \textbf{TO others}, received \textbf{FROM others}, and the \textbf{Net Spillover} ($\text{TO} - \text{FROM}$).
-  \item \textbf{Systemic Spillover Index (SSI \%):} Average cross-stock volatility contagion inside a sector. Higher SSI means stocks crash together more tightly.
+  \item \textbf{NIFTY 50 (\texttt{\^{}NSEI}):} 50 of India's largest and most liquid equities. Used as the \emph{overall market benchmark} for Beta, Alpha, Capture Ratios, and $R^2$.
+  \item \textbf{Sectoral Indices (8 Supported Sectors):}
+  \texttt{\^{}NSEBANK} (Banking), \texttt{\^{}CNXIT} (IT), \texttt{\^{}CNXPHARMA} (Pharmaceuticals), \texttt{\^{}CNXAUTO} (Automobile), \texttt{\^{}CNXFMCG} (FMCG), \texttt{\^{}CNXENERGY} (Energy), \texttt{\^{}CNXMETAL} (Metals), and \texttt{NIFTY\_FIN\_SERVICE.NS} (Financial Services).
 \end{itemize}
 
-\begin{examplebox}{Real NSE Example — Banking Sector (SSI = 44.29\%)}
+\chapter{Mutual Funds, ETFs, NAV, SIP \& Compounding}
+
+\section{What Is a Mutual Fund?}
+A \textbf{Mutual Fund} is a regulated investment vehicle that collects money from many individual investors into a single pool and hires a professional fund manager (regulated by SEBI in India) to invest that pool across stocks, bonds, gold, or money-market instruments according to a stated mandate.
+
+\subsection{Major Categories of Mutual Funds}
 \begin{itemize}
-  \item \texttt{HDFCBANK.NS}: $55.6\%$ Systematic ($R^2=0.556$), $44.4\%$ Idiosyncratic; FEVD TO $65.0\%$, FROM $56.5\%$, Net $+8.5\%$ (net shock transmitter).
-  \item \texttt{ICICIBANK.NS}: $43.3\%$ Systematic, $56.7\%$ Idiosyncratic; Net $-13.1\%$ (net absorber).
-  \item \texttt{FEDERALBNK.NS}: $18.1\%$ Systematic, $81.9\%$ Idiosyncratic; Net $-15.3\%$ (more stock-specific behavior).
+  \item \textbf{Equity Mutual Funds:} Invest predominantly in shares (Large-cap, Mid-cap, Small-cap, Flexi-cap, Sectoral/Thematic). Higher long-term return potential, higher short-term volatility.
+  \item \textbf{Debt Mutual Funds:} Invest in government bonds (G-Secs), Treasury bills, and corporate bonds. Lower volatility, lower expected return.
+  \item \textbf{Hybrid Funds:} Mix equity and debt to balance growth and stability.
+  \item \textbf{Index Funds vs.\ Active Funds:} An \emph{index fund} simply replicates NIFTY 50 at very low cost. An \emph{active fund} pays a research team to pick winners and beat the index (positive Jensen's Alpha $\alpha$).
+  \item \textbf{Direct vs.\ Regular Plans:} Direct plans avoid distributor commissions and therefore have a lower \emph{Expense Ratio} (annual fee deducted from fund assets).
 \end{itemize}
-\end{examplebox}
 
-% ==============================================================================
-\chapter{8-Pillar Quantitative Security Scoring (QSS)}
-% ==============================================================================
-
-\section{Cross-Sectional Z-Scoring \& 0--100 Scale}
-To compare apples and oranges (e.g., Sharpe ratio vs.\ Rs.\,Crore turnover), every pillar is standardized using a cross-sectional Z-score within its sector:
-\[
-  Z_k = \frac{F_k - \mu_k}{\sigma_k}, \qquad
-  \text{QSS}_Z = \frac{\sum_{k=1}^{8} w_k Z_k}{\sum_{k=1}^{8} w_k}, \qquad
-  \text{QSS}_{100} = \operatorname{clip}(50 + 18 \cdot \text{QSS}_Z,\, 5,\, 99).
-\]
-
+\section{Mutual Fund vs.\ ETF vs.\ Direct Stock}
 \begin{table}[h]
 \centering
-\caption{Default 8-Pillar QSS Weights}
-\begin{tabular}{lcl}
+\caption{Comparison of Investment Vehicles}
+\begin{tabular}{p{3.0cm}p{3.6cm}p{3.6cm}p{3.6cm}}
 \toprule
-\textbf{Pillar} & \textbf{Weight} & \textbf{Primary Inputs} \\
+\textbf{Feature} & \textbf{Direct Stock} & \textbf{Mutual Fund} & \textbf{ETF} \\
 \midrule
-1. Return Performance & 15\% & 60\% CAGR + 40\% 3M Return \\
-2. Risk-Adjusted Performance & 20\% & 50\% Sharpe + 30\% Sortino + 20\% Calmar \\
-3. Downside Risk Protection & 15\% & Lower CVaR 95\% & Lower $|$MaxDD$|$ \\
-4. Volatility Resilience & 10\% & Lower GJR Persistence & Lower Hist Vol \\
-5. Market Sensitivity & 15\% & 60\% Jensen's Alpha + 40\% Capture Spread \\
-6. Stability \& Consistency & 10\% & Higher 63D Consistency & Lower Roll Sharpe Std \\
-7. Liquidity \& Activity & 10\% & Higher $\ln(1+\text{Turnover Cr})$ & Lower Amihud \\
-8. Idiosyncratic Independence & 5\% & Higher Idio \% & Lower FEVD From-Others \\
+Diversification & Single company & Basket (30--100+ stocks) & Basket (tracks an index) \\
+Pricing / Trading & Live intraday & Once daily (EOD NAV) & Live intraday \\
+Management & Self-managed & Fund manager & Passive / rule-based \\
+Expense Ratio & 0\% (only brokerage) & 0.1\%--2.0\% p.a. & 0.03\%--0.50\% p.a. \\
+Minimum Investment & 1 share price & Rs.\,100--500 SIP & 1 ETF unit \\
+Best Use Case & High-conviction alpha & Hands-off SIP wealth & Low-cost index exposure \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Conviction Tiers}
+\section{Net Asset Value (NAV)}
+\textbf{NAV} is the per-unit market price of a mutual fund calculated after market close every trading day:
+\begin{equation}
+  \text{NAV} = \frac{\text{Total Market Value of Assets} - \text{Liabilities \& Expenses}}{\text{Total Number of Units Outstanding}}.
+\end{equation}
+
+\begin{examplebox}{Worked Example: Mutual Fund NAV \& Unit Allocation}
+A Banking Sector Mutual Fund raises Rs.\,1,00,00,000 (Rs.\,1 Crore) from investors, buys 12 NSE banking stocks, and issues 1,00,000 units:
 \begin{itemize}
-  \item \textbf{Tier 1 (Top 20\%):} Strong Conviction
-  \item \textbf{Tier 2 (20--40\%):} High Conviction
-  \item \textbf{Tier 3 (40--60\%):} Moderate Conviction
-  \item \textbf{Tier 4 (60--80\%):} Low Conviction
-  \item \textbf{Tier 5 (Bottom 20\%):} High Tail Risk / Avoid
+  \item Starting $\text{NAV} = \frac{1{,}00{,}00{,}000}{1{,}00{,}000} = \text{Rs.\,100.00}$.
+  \item You invest Rs.\,25,000 $\Rightarrow$ Units allotted $= \frac{25{,}000}{100} = 250$ units.
+  \item After 1 year, the holdings rise by 18\% to Rs.\,1,18,00,000 and annual expenses are Rs.\,1,00,000.
+  \item New $\text{NAV} = \frac{1{,}18{,}00{,}000 - 1{,}00{,}000}{1{,}00{,}000} = \text{Rs.\,117.00}$.
+  \item Your holding is now $250 \times 117 = \text{Rs.\,29,250}$ (net return $= +17.00\%$).
+\end{itemize}
+\emph{Common misconception:} A Rs.\,20 NAV fund is \textbf{not} ``cheaper'' than a Rs.\,200 NAV fund. Only the \emph{percentage change} in NAV matters.
+\end{examplebox}
+
+\section{SIP, Rupee Cost Averaging \& Compounding}
+A \textbf{Systematic Investment Plan (SIP)} invests a fixed amount $P$ at regular intervals (e.g., every month). When prices dip, your fixed rupee amount buys \emph{more} units; when prices surge, it buys \emph{fewer} units (\emph{Rupee Cost Averaging}).
+
+\textbf{Compounding} means earning returns on both principal and previously earned gains:
+\begin{equation}
+  FV_{\text{lump sum}} = P(1+r)^t, \qquad FV_{\text{monthly SIP}} = P \cdot \frac{(1 + r_m)^n - 1}{r_m} (1 + r_m).
+\end{equation}
+\textbf{Rule of 72:} Approximate years to double your money $= \frac{72}{r\%}$. At 12\% p.a., money doubles in $\approx 6$ years.
+
+\begin{examplebox}{Worked Example: Lump-Sum vs.\ Compounding}
+Investing Rs.\,10,000 at 12\% p.a.\ compounded annually:
+\begin{itemize}
+  \item Year 1: $10{,}000 \times 1.12 = \text{Rs.\,11,200}$ (profit Rs.\,1,200).
+  \item Year 2: $11{,}200 \times 1.12 = \text{Rs.\,12,544}$ (profit Rs.\,1,344 — extra Rs.\,144 earned on Year 1 profit).
+  \item Year 3: $12{,}544 \times 1.12 = \text{Rs.\,14,049.28}$ (total profit Rs.\,4,049.28, vs.\ simple interest Rs.\,3,600).
+\end{itemize}
+\end{examplebox}
+
+\chapter{Return, Risk, Volatility Drag \& OHLCV Data}
+
+\section{What Are Return, Risk \& the Risk-Free Rate?}
+\begin{itemize}
+  \item \textbf{Return:} Percentage gain or loss over a time period.
+  \item \textbf{Risk:} Uncertainty of outcomes — measured statistically by dispersion (volatility), worst-case tail losses (VaR/CVaR), peak-to-trough drops (drawdown), and market sensitivity (Beta).
+  \item \textbf{Risk-Free Rate ($r_f$):} Theoretical return of an investment with zero default risk. In India, we use the \textbf{10-Year Government Security (G-Sec) yield proxy}, defaulted to $r_f = 6.50\%$ p.a. Every risk-adjusted ratio asks: \emph{``How much EXTRA return did this stock deliver ABOVE earning a safe 6.5\% in government bonds?''}
+  \item \textbf{Diversification:} Combining assets whose shocks do not occur identically. Company-specific surprises (CEO exit, product recall, earnings miss) cancel out across 20--30 unrelated stocks, while economy-wide shocks (recession, interest-rate hikes, pandemic) remain.
 \end{itemize}
 
-\begin{examplebox}{Real Banking QSS Sample Snapshot}
+\section{Volatility Drag (Why Arithmetic Average Lies)}
+\begin{examplebox}{Worked Example: Same Average Return, Very Different Wealth}
+Consider two stocks starting at Rs.\,100:
 \begin{itemize}
-  \item \texttt{FEDERALBNK.NS}: QSS $= 62.16/100$ ($Z=+0.68$), Rank \#2 — \emph{Strong Conviction (Tier 1)}.
-  \item \texttt{PNB.NS}: QSS $= 60.96/100$ ($Z=+0.61$), Rank \#3 — \emph{High Conviction (Tier 2)}.
-  \item \texttt{ICICIBANK.NS}: QSS $= 56.25/100$ ($Z=+0.35$), Rank \#5 — \emph{Moderate Conviction (Tier 3)}.
-  \item \texttt{HDFCBANK.NS}: QSS $= 33.50/100$ ($Z=-0.92$), Rank \#10 — \emph{High Tail Risk / Avoid (Tier 5)}.
+  \item \textbf{Stock A (Smooth):} $+12\%$ in Year 1, $+12\%$ in Year 2. Arithmetic avg $= +12\%$. Final wealth $= 100 \times 1.12 \times 1.12 = \text{Rs.\,125.44}$.
+  \item \textbf{Stock B (Volatile):} $+50\%$ in Year 1, $-26\%$ in Year 2. Arithmetic avg $= \frac{50 - 26}{2} = +12\%$. Final wealth $= 100 \times 1.50 \times 0.74 = \text{Rs.\,111.00}$.
 \end{itemize}
-\emph{Note: Live rankings shift immediately whenever you adjust the 8-pillar sliders or risk-free rate $r_f$ in \texttt{dashboard.html}.}
+Approximately: $\text{Compound Return} \approx \text{Arithmetic Mean} - \frac{1}{2}\sigma^2$. Volatility literally eats compounded wealth!
 \end{examplebox}
+
+\section{OHLCV Data Structure}
+Every daily bar downloaded by \texttt{indian\_markets.py} contains five fields:
+\begin{itemize}
+  \item \textbf{Open ($O_t$):} First traded price of the day (9:15 AM IST).
+  \item \textbf{High ($H_t$):} Highest traded price during the session.
+  \item \textbf{Low ($L_t$):} Lowest traded price during the session.
+  \item \textbf{Close ($C_t$):} Final adjusted closing price (3:30 PM IST).
+  \item \textbf{Volume ($V_t$):} Total number of shares traded that day.
+\end{itemize}
+
+% ==============================================================================
+\part{Detailed Guide to All 8 Evaluation Modules}
+% ==============================================================================
+
+\chapter{Module 1: Return Performance Analysis}
+\textbf{Implementation:} \texttt{compute\_module1\_return\_performance()} in \texttt{quant\_engine.py}.
+
+\section{Simple Return vs.\ Continuously Compounded Log Return}
+\begin{align}
+  R_t &= \frac{P_t - P_{t-1}}{P_{t-1}} = \frac{P_t}{P_{t-1}} - 1 \quad (\text{Simple Return}), \\
+  r_t &= \ln\!\left(\frac{P_t}{P_{t-1}}\right) = \ln(1 + R_t) \quad (\text{Log Return}).
+\end{align}
+\textbf{Why quant models use log returns:}
+\begin{enumerate}
+  \item \emph{Time additivity:} Multi-day log return equals the exact sum of daily log returns: $r_{1\to T} = \sum_{t=1}^{T} r_t$.
+  \item \emph{Symmetry:} A $+10\%$ log gain followed by a $-10\%$ log loss returns you to the exact starting price (unlike simple returns where $+10\%$ then $-10\%$ loses $1\%$).
+  \item \emph{Statistical stability:} Closer to normality assumptions required by GARCH, VAR, and Sharpe/VaR estimators.
+\end{enumerate}
+
+\section{Multi-Horizon Returns, CAGR \& Excess Return}
+With $252$ trading days per year:
+\begin{align}
+  R_k &= \frac{P_T}{P_{T - k}} - 1, \quad k \in \{1\text{ (1D)},\, 21\text{ (1M)},\, 63\text{ (3M)},\, 126\text{ (6M)},\, 252\text{ (1Y)}\}, \\
+  \text{CAGR} &= \left(\frac{P_T}{P_0}\right)^{252 / (N - 1)} - 1, \\
+  \mu_{\text{ann}} &= 252 \cdot \frac{1}{T}\sum_{t=1}^{T} r_t, \\
+  \text{Excess Return}_{\text{bench}} &= R_{\text{cum, stock}} - R_{\text{cum, bench}}.
+\end{align}
+
+\begin{examplebox}{Real NSE Banking Example (\texttt{sectors\_config.json})}
+\begin{itemize}
+  \item \texttt{FEDERALBNK.NS}: 1M $= -4.34\%$, 3M $= +0.51\%$, 1Y $= +34.40\%$, 2Y CAGR $= +28.10\%$, Price $=$ Rs.\,345.90.
+  \item \texttt{PNB.NS}: 1M $= +9.00\%$, 3M $= +30.13\%$, 1Y $= +29.67\%$, 2Y CAGR $= +21.76\%$.
+  \item \texttt{ICICIBANK.NS}: 1M $= +6.52\%$, 3M $= +19.62\%$, 1Y $= +21.32\%$, 2Y CAGR $= +13.46\%$.
+  \item \texttt{HDFCBANK.NS}: 1M $= +7.57\%$, 3M $= +23.42\%$, 1Y $= -11.84\%$, 2Y CAGR $= -2.08\%$.
+\end{itemize}
+\end{examplebox}
+
+\begin{interpretbox}{How to Interpret Module 1}
+Compare \emph{short-term} (1M/3M) against \emph{long-term} (1Y/CAGR). \texttt{HDFCBANK.NS} shows a strong 3M rebound ($+23.4\%$) inside a flat/negative 2Y trend (CAGR $-2.1\%$), whereas \texttt{FEDERALBNK.NS} shows a brief 1M dip ($-4.3\%$) inside a strong 2Y compounding trend ($+28.1\%$).
+\end{interpretbox}
+
+\chapter{Module 2: Risk-Adjusted Performance Analysis}
+\textbf{Implementation:} \texttt{compute\_module2\_risk\_adjusted()} in \texttt{quant\_engine.py}.
+
+\section{Mathematical Definitions}
+\begin{align}
+  \text{Sharpe} &= \frac{\mu_{\text{ann}} - r_f}{\sigma_{\text{ann}}}, &
+  \text{Sortino} &= \frac{\mu_{\text{ann}} - r_f}{\sqrt{\frac{252}{T}\sum_{t=1}^{T}\min(r_t - r_f/252,\,0)^2}}, \\
+  \text{Calmar} &= \frac{\text{CAGR}}{|\text{MDD}|}, &
+  \text{Treynor} &= \frac{\mu_{\text{ann}} - r_f}{\beta_i}, \\
+  \text{IR} &= \frac{252\,\overline{(r_i - r_m)}}{\sqrt{252}\,\text{std}(r_i - r_m)}, &
+  \Omega &= \frac{\sum_{t=1}^{T}\max(r_t - r_f/252,\,0)}{\sum_{t=1}^{T}\max(r_f/252 - r_t,\,0)}.
+\end{align}
+
+\section{Why We Need All Six Ratios}
+\begin{itemize}
+  \item \textbf{Sharpe Ratio:} Punishes both upside and downside swings equally. Great overall yardstick, especially for symmetric returns.
+  \item \textbf{Sortino Ratio:} Fixes Sharpe's flaw — upside jumps are rewarded, only \emph{downside} deviations below the daily risk-free hurdle count as risk.
+  \item \textbf{Calmar Ratio:} Compares annual growth speed to the worst historical crash. Vital for investors sensitive to deep drawdowns.
+  \item \textbf{Treynor Ratio:} Uses \emph{market Beta} in the denominator instead of total volatility, making it ideal when evaluating a stock inside a diversified portfolio.
+  \item \textbf{Information Ratio (IR):} Measures active outperformance over NIFTY 50 per unit of tracking error. IR $> 0.5$ is strong institutional consistency.
+  \item \textbf{Omega Ratio:} Non-parametric ratio of all probability-weighted gains above $r_f$ to losses below $r_f$. Works even when returns are skewed or fat-tailed.
+\end{itemize}
+
+\begin{examplebox}{Real NSE Banking Example}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Stock} & \textbf{Sharpe} & \textbf{Sortino} & \textbf{Calmar} & \textbf{Treynor} & \textbf{IR} & \textbf{Omega} \\
+\midrule
+FEDERALBNK.NS & 0.72 & 1.12 & 1.63 & 0.229 & 0.96 & 1.14 \\
+PNB.NS & 0.47 & 0.68 & 0.88 & 0.116 & 0.73 & 1.08 \\
+ICICIBANK.NS & 0.31 & 0.48 & 0.73 & 0.064 & 0.68 & 1.06 \\
+HDFCBANK.NS & $-0.42$ & $-0.59$ & $-0.07$ & $-0.076$ & $-0.34$ & 0.93 \\
+\bottomrule
+\end{tabular}
+\end{examplebox}
+
+\chapter{Module 3: Downside Risk Analysis}
+\textbf{Implementation:} \texttt{compute\_module3\_downside\_risk()} in \texttt{quant\_engine.py}.
+
+\section{Formulas \& Statistical Mechanics}
+\begin{align}
+  \text{VaR}_{95\%}^{\text{param}} &= -(\mu_d + z_{0.05}\,\sigma_d), \qquad z_{0.05} = \Phi^{-1}(0.05) \approx -1.64485, \\
+  \text{VaR}_{95\%}^{\text{hist}} &= -q_{0.05}(r), \qquad \text{VaR}_{99\%}^{\text{hist}} = -q_{0.01}(r), \\
+  \text{CVaR}_{95\%} &= -\mathbb{E}\!\left[r_t \mid r_t \le -\text{VaR}_{95\%}^{\text{hist}}\right], \\
+  DD_t &= \frac{W_t - \max_{s\le t} W_s}{\max_{s\le t} W_s}, \qquad \text{MDD} = \min_{t} DD_t, \\
+  \text{Ulcer Index} &= \sqrt{\frac{1}{T}\sum_{t=1}^{T} DD_t^2}.
+\end{align}
+
+\begin{pitfallbox}{Why VaR Alone Is Dangerous}
+VaR tells you the \emph{threshold} of a bad day, but stays completely silent about how bad the crash is \emph{beyond} that threshold. Two portfolios can share identical 95\% VaR of $2.5\%$, yet one loses $3\%$ on crash days while the other loses $15\%$. That is why Basel III banking regulations emphasize \textbf{CVaR (Expected Shortfall)} alongside VaR.
+\end{pitfallbox}
+
+\begin{examplebox}{Worked Example: Portfolio Loss in Rupees (Rs.\,5,00,000 invested in PNB)}
+From \texttt{sectors\_config.json}, \texttt{PNB.NS} has:
+\begin{itemize}
+  \item Parametric VaR (95\%) $= 2.82\%$ $\Rightarrow 5{,}00{,}000 \times 0.0282 = \text{Rs.\,14,100}$ 1-day loss cutoff.
+  \item Historical VaR (99\%) $= 4.53\%$ $\Rightarrow$ Rs.\,22,650 (worst 1-in-100 day cutoff).
+  \item CVaR (95\%) $= 3.88\%$ $\Rightarrow$ Rs.\,19,400 average loss on the worst 5\% of days.
+  \item Max Drawdown $= -24.83\%$ $\Rightarrow$ Rs.\,1,24,150 peak-to-trough drop during the 2-year window.
+  \item Ulcer Index $= 10.52\%$ (root-mean-square depth of all underwater periods).
+\end{itemize}
+\end{examplebox}
+
+\chapter{Module 4: Volatility Analysis \& GARCH Family Modelling}
+\textbf{Implementation:} \texttt{compute\_module4\_volatility\_analysis()} and \texttt{fit\_garch\_model()} in \texttt{quant\_engine.py}.
+
+\section{Historical vs.\ Parkinson Range Volatility}
+Close-to-close volatility ignores intraday crashes that recover before 3:30 PM. \textbf{Parkinson (1980)} fixes this using daily High ($H_t$) and Low ($L_t$):
+\begin{equation}
+  \sigma_{\text{hist}} = \text{std}(r_t)\sqrt{252}, \qquad
+  \sigma_{\text{Parkinson}} = \sqrt{\frac{252}{4\ln 2} \cdot \frac{1}{T}\sum_{t=1}^{T}\left[\ln\!\left(\frac{H_t}{L_t}\right)\right]^2}.
+\end{equation}
+If $\sigma_{\text{Parkinson}} \gg \sigma_{\text{hist}}$, the stock experiences heavy intraday whipsaws even if its closing prices look calm.
+
+\section{Why Volatility Clustering Requires GARCH}
+Financial returns display \textbf{volatility clustering}: large shocks tend to be followed by large shocks, and calm periods by calm periods. Assuming constant volatility ($\sigma = \text{const}$) underestimates risk during crises and overestimates it during calm bull markets.
+
+\subsection{Standard GARCH(1,1) — Bollerslev (1986)}
+\begin{equation}
+  \sigma_t^2 = \omega + \alpha \varepsilon_{t-1}^2 + \beta \sigma_{t-1}^2, \qquad P = \alpha + \beta.
+\end{equation}
+\begin{itemize}
+  \item $\omega > 0$: baseline long-run variance floor.
+  \item $\alpha$ (\emph{ARCH term}): reaction speed to yesterday's unexpected return shock $\varepsilon_{t-1}^2$.
+  \item $\beta$ (\emph{GARCH term}): memory of yesterday's variance $\sigma_{t-1}^2$.
+  \item \emph{Limitation:} Symmetric — a $-5\%$ crash and a $+5\%$ rally produce the exact same variance spike.
+\end{itemize}
+
+\subsection{GJR-GARCH(1,1,1) — Glosten, Jagannathan \& Runkle (1993)}
+Used as the primary model in Module 4 to capture the \textbf{leverage effect} (bad news hurts more than good news helps):
+\begin{equation}
+  \sigma_t^2 = \omega + \bigl(\alpha + \gamma \mathbb{I}_{\varepsilon_{t-1} < 0}\bigr)\varepsilon_{t-1}^2 + \beta \sigma_{t-1}^2, \qquad
+  \mathbb{I}_{\varepsilon_{t-1} < 0} = \begin{cases} 1 & \text{if } \varepsilon_{t-1} < 0, \\ 0 & \text{otherwise.} \end{cases}
+\end{equation}
+\begin{itemize}
+  \item Good news shock impact: $\alpha$.
+  \item Bad news shock impact: $\alpha + \gamma$.
+  \item Stationarity persistence: $P = \alpha + \beta + \frac{\gamma}{2}$ (must satisfy $P < 1$ for mean reversion).
+  \item Shock Half-Life (trading days for a spike to fade 50\%): $T_{1/2} = \frac{\ln(0.5)}{\ln(P)}$.
+  \item Multi-step forecast: $\mathbb{E}_t[\sigma_{t+h}^2] = \bar{\sigma}^2 + P^h(\sigma_t^2 - \bar{\sigma}^2)$, where $\bar{\sigma}^2 = \frac{\omega}{1 - P}$.
+\end{itemize}
+
+\subsection{EGARCH(1,1) — Nelson (1991)}
+Models the \emph{logarithm} of variance, guaranteeing $\sigma_t^2 > 0$ automatically without non-negativity constraints:
+\begin{equation}
+  \ln(\sigma_t^2) = \omega + \alpha\!\left(|z_{t-1}| - \mathbb{E}[|z|]\right) + \gamma z_{t-1} + \beta \ln(\sigma_{t-1}^2), \qquad z_{t-1} = \frac{\varepsilon_{t-1}}{\sigma_{t-1}}.
+\end{equation}
+In EGARCH, leverage is indicated by $\gamma < 0$ (opposite sign convention from GJR-GARCH!).
+
+\begin{examplebox}{Worked Example: Shock Half-Life Calculation}
+For \texttt{PNB.NS}, $P = 0.8988$:
+\[
+  T_{1/2} = \frac{\ln(0.5)}{\ln(0.8988)} = \frac{-0.6931}{-0.1067} \approx 6.5 \text{ trading days}.
+\]
+For \texttt{HDFCBANK.NS}, $P = 0.9924$:
+\[
+  T_{1/2} = \frac{-0.6931}{\ln(0.9924)} \approx 90.8 \text{ trading days}.
+\]
+Higher persistence means once volatility jumps, it stays elevated much longer.
+\end{examplebox}
+
+\chapter{Module 5: Market Sensitivity Analysis (CAPM \& Capture)}
+\textbf{Implementation:} \texttt{compute\_module5\_market\_sensitivity()} in \texttt{quant\_engine.py}.
+
+\section{CAPM Regression: Beta, Correlation \& Jensen's Alpha}
+We regress excess stock returns on market returns: $r_{i,t} = \hat{\alpha}_d + \beta_i r_{m,t} + \varepsilon_{i,t}$.
+\begin{align}
+  \beta_i &= \frac{\text{Cov}(r_i, r_m)}{\text{Var}(r_m)} = \rho_{i,m}\frac{\sigma_i}{\sigma_m}, \\
+  \alpha_i^{\text{Jensen}} &= R_i - \bigl[r_f + \beta_i(R_m - r_f)\bigr].
+\end{align}
+\begin{itemize}
+  \item $\beta_i < 1$: \emph{Defensive} (dampens NIFTY swings, e.g., Pharma/FMCG).
+  \item $\beta_i \approx 1$: Moves closely with NIFTY 50.
+  \item $\beta_i > 1$: \emph{Aggressive/Cyclical} (amplifies NIFTY swings, e.g., Metals/PSU Banks).
+  \item $\alpha_i > 0$: True risk-adjusted outperformance above what CAPM predicted for that Beta.
+\end{itemize}
+
+\section{Upside Capture, Downside Capture \& Regime Betas}
+\begin{align}
+  \text{Upside Capture} &= \frac{\mathbb{E}[r_i \mid r_m > 0]}{\mathbb{E}[r_m \mid r_m > 0]} \times 100\%, \qquad
+  \text{Downside Capture} = \frac{\mathbb{E}[r_i \mid r_m < 0]}{\mathbb{E}[r_m \mid r_m < 0]} \times 100\%, \\
+  \text{Capture Spread} &= \text{Upside Capture} - \text{Downside Capture}.
+\end{align}
+We also estimate conditional \textbf{Bull Beta} ($\beta^+$ on $r_m > 0$ days) and \textbf{Bear Beta} ($\beta^-$ on $r_m < 0$ days). Ideal compounding stocks exhibit \emph{high} Upside Capture and \emph{low} Downside Capture (top-left quadrant in Module 5's scatter plot).
+
+\begin{examplebox}{Real NSE Banking Example}
+\texttt{FEDERALBNK.NS}: Beta $= 0.80$, Alpha $= +21.40\%$, Up Capture $= 90.5\%$, Down Capture $= 61.9\%$, Spread $= +28.6\%$. When NIFTY falls by $1.00\%$, Federal Bank falls only $0.62\%$ on average — a textbook positive asymmetry profile.
+\end{examplebox}
+
+\chapter{Module 6: Stability \& Consistency Analysis}
+\textbf{Implementation:} \texttt{compute\_module6\_stability\_consistency()} in \texttt{quant\_engine.py}.
+
+\section{Core Statistical Reliability Metrics}
+\begin{itemize}
+  \item \textbf{Daily / Monthly Win Rate:} Fraction of positive sessions (or rolling 21D periods).
+  \item \textbf{Rolling 63D Consistency:} Fraction of rolling 3-month (63 trading day) windows ending in profit.
+  \item \textbf{Rolling Sharpe Std:} Standard deviation of rolling 63D Sharpe ratios — lower indicates steadier performance across regimes.
+  \item \textbf{Skewness:}
+  \[
+    \text{Skew} = \frac{\mathbb{E}[(r_t - \mu)^3]}{\sigma^3}.
+  \]
+  Negative skew means rare, sharp crashes dominate the left tail; positive skew means occasional explosive upside gains.
+  \item \textbf{Excess Kurtosis (Fisher):}
+  \[
+    \text{Kurt}_{\text{ex}} = \frac{\mathbb{E}[(r_t - \mu)^4]}{\sigma^4} - 3.
+  \]
+  Normal bell curve $= 0$. Positive values (common in NSE stocks, e.g., $2.0$--$8.0$) indicate \textbf{fat tails} (extreme days occur much more often than Gaussian math predicts).
+  \item \textbf{Gain-to-Pain Ratio (Schwager):} $\frac{\sum_{t=1}^T r_t}{\sum_{t=1}^T |r_t^-|}$.
+\end{itemize}
+
+\section{Hurst Exponent ($H$) via Rescaled Range (R/S) Modelling}
+The \textbf{Hurst exponent} quantifies long-term memory in a return series across lag lengths $\tau \in \{8, 16, 32, 64, 128\}$:
+\begin{equation}
+  \mathbb{E}\!\left[\frac{R(\tau)}{S(\tau)}\right] \propto \tau^{H} \implies H = \text{slope of } \ln(R/S) \text{ vs.\ } \ln(\tau).
+\end{equation}
+\begin{itemize}
+  \item $H \approx 0.50$: Random walk (no memory).
+  \item $H > 0.50$: \emph{Trending / persistent} (up-moves tend to follow up-moves, e.g., \texttt{FEDERALBNK.NS} has $H = 0.605$).
+  \item $H < 0.50$: \emph{Mean-reverting} (moves tend to snap back).
+\end{itemize}
+
+\chapter{Module 7: Liquidity \& Trading Activity Analysis}
+\textbf{Implementation:} \texttt{compute\_module7\_liquidity\_activity()} in \texttt{quant\_engine.py}.
+
+\section{Microstructure & Activity Estimators}
+\begin{align}
+  \text{Turnover}_t\text{ (Rs.\,Cr)} &= \frac{C_t \times V_t}{10^7}, \qquad
+  \text{ADV}_{20} = \frac{1}{20}\sum_{t=T-19}^{T} V_t, \\
+  \text{RVOL} &= \frac{\overline{V}_{5\text{D}}}{\overline{V}_{63\text{D}}}, \qquad
+  \text{Volume CV} = \frac{\text{std}(V_{63\text{D}})}{\overline{V}_{63\text{D}}}, \\
+  \text{Amihud Illiquidity} &= \text{mean}\!\left(\frac{|r_t|}{\text{Turnover}_t^{\text{Cr}}}\right) \times 10^3, \\
+  \text{HL Spread Proxy (\%)} &= \text{mean}\!\left(\frac{H_t - L_t}{C_t}\right) \times 100\%.
+\end{align}
+
+\begin{interpretbox}{Reading Liquidity Metrics}
+\begin{itemize}
+  \item \textbf{High Turnover + Low Amihud:} Large institutional orders execute smoothly with minimal slippage (e.g., \texttt{HDFCBANK.NS}: Rs.\,2,911.9 Cr/day, Amihud $0.0053$).
+  \item \textbf{RVOL $> 1.3\times$:} Unusual volume surge — often precedes earnings reactions, breakouts, or institutional accumulation/distribution.
+  \item \textbf{Volume CV:} Lower CV means steady daily participation; very high CV signals choppy, event-driven trading.
+\end{itemize}
+\end{interpretbox}
+
+\chapter{Module 8: Systematic, Idiosyncratic Risk \& VAR/FEVD Spillover}
+\textbf{Implementation:} \texttt{compute\_module8\_systematic\_idiosyncratic()} and \texttt{compute\_fevd\_spillover()} in \texttt{quant\_engine.py}.
+
+\section{CAPM Variance Decomposition}
+From $r_i = \alpha_i + \beta_i r_m + \varepsilon_i$ (with $\text{Cov}(r_m, \varepsilon_i)=0$):
+\begin{equation}
+  \sigma_i^2 = \underbrace{\beta_i^2 \sigma_m^2}_{\text{Systematic Variance}} + \underbrace{\sigma_{\varepsilon_i}^2}_{\text{Idiosyncratic Variance}}, \qquad
+  R^2 = \frac{\beta_i^2 \sigma_m^2}{\sigma_i^2} = \rho_{i,m}^2.
+\end{equation}
+Thus $\text{Systematic Share} = R^2 \times 100\%$ and $\text{Idiosyncratic Share} = (1 - R^2) \times 100\%$.
+
+\section{Vector Autoregression VAR($p$) \& Wold Representation}
+To measure how volatility shocks transmit across \emph{all stocks simultaneously}, Module 8 models the vector of GJR-GARCH conditional volatilities $\mathbf{Y}_t \in \mathbb{R}^K$ as a VAR($p$):
+\begin{equation}
+  \mathbf{Y}_t = \mathbf{c} + \sum_{k=1}^{p} \mathbf{A}_k \mathbf{Y}_{t-k} + \mathbf{u}_t, \qquad \mathbf{u}_t \sim (\mathbf{0}, \Sigma_u).
+\end{equation}
+Its infinite moving-average (Wold) representation is $\mathbf{Y}_t = \sum_{h=0}^{\infty} \Phi_h \mathbf{u}_{t-h}$, computed recursively by:
+\begin{equation}
+  \Phi_0 = \mathbf{I}_K, \qquad \Phi_h = \sum_{j=1}^{\min(h,p)} \Phi_{h-j} \mathbf{A}_j.
+\end{equation}
+\textbf{Pure NumPy Ridge Fallback:} If \texttt{statsmodels} is missing or returns are collinear, \texttt{\_fit\_numpy\_var()} estimates $\mathbf{B} = (\mathbf{X}^\top\mathbf{X} + \lambda \mathbf{I})^{-1}\mathbf{X}^\top\mathbf{Y}$ with $\lambda = 10^{-5}$.
+
+\section{Pesaran--Shin Generalized FEVD & Diebold--Yilmaz SSI}
+The order-invariant Generalized Forecast Error Variance Decomposition at horizon $H = 10$ days is:
+\begin{equation}
+  \theta_{ij}(H) = \frac{\sigma_{jj}^{-1} \sum_{h=0}^{H-1}\left(\mathbf{e}_i^\top \Phi_h \Sigma_u \mathbf{e}_j\right)^2}{\sum_{h=0}^{H-1}\left(\mathbf{e}_i^\top \Phi_h \Sigma_u \Phi_h^\top \mathbf{e}_i\right)}, \qquad
+  \tilde{\theta}_{ij}(H) = \frac{\theta_{ij}(H)}{\sum_{k=1}^{K}\theta_{ik}(H)} \times 100\%.
+\end{equation}
+From the row-normalized matrix $\tilde{\theta}$:
+\begin{align}
+  \text{From Others}_i &= \sum_{j \neq i} \tilde{\theta}_{ij}(H) \quad (\text{Risk absorbed by } i), \\
+  \text{To Others}_i &= \sum_{j \neq i} \tilde{\theta}_{ji}(H) \quad (\text{Risk transmitted by } i), \\
+  \text{Net Spillover}_i &= \text{To Others}_i - \text{From Others}_i, \\
+  \text{SSI (\%)} &= \frac{1}{K}\sum_{i=1}^{K}\sum_{j \neq i} \tilde{\theta}_{ij}(H).
+\end{align}
+Positive Net Spillover marks a \emph{shock transmitter} (e.g., \texttt{HDFCBANK.NS}: $+8.48\%$); negative marks a \emph{shock absorber} (e.g., \texttt{ICICIBANK.NS}: $-13.14\%$).
+
+% ==============================================================================
+\part{8-Pillar Quantitative Security Scoring (QSS)}
+% ==============================================================================
+
+\chapter{Multi-Factor QSS Model \& Worked Example}
+\textbf{Implementation:} \texttt{compute\_qss\_8pillar()} in \texttt{quant\_engine.py}.
+
+\section{Why Standardize Using Cross-Sectional Z-Scores?}
+You cannot directly add a Sharpe ratio ($0.72$) to Turnover (Rs.\,2,911 Cr) — the huge unit would completely dominate! A \textbf{Z-score} removes units by measuring how many standard deviations a stock sits above or below its sector average:
+\begin{equation}
+  Z_k = \frac{F_k - \mu_k}{\sigma_k}, \qquad
+  \text{QSS}_Z = \frac{\sum_{k=1}^{8} w_k Z_k}{\sum_{k=1}^{8} w_k}, \qquad
+  \text{QSS}_{100} = \operatorname{clip}\bigl(50 + 18 \cdot \text{QSS}_Z,\, 5,\, 99\bigr).
+\end{equation}
+
+\section{Default Pillar Construction \& Weights}
+\begin{table}[h]
+\centering
+\caption{8-Pillar QSS Formula Breakdown}
+\begin{tabular}{lcp{8.2cm}}
+\toprule
+\textbf{Pillar} & \textbf{Weight} & \textbf{Raw Composite Score (before Z-scoring)} \\
+\midrule
+1. Return Performance & 15\% & $0.6\,\text{CAGR} + 0.4\,\text{Ret}_{3\text{M}}$ \\
+2. Risk-Adjusted Perf. & 20\% & $0.5\,\text{Sharpe} + 0.3\,\text{Sortino} + 0.2\,\text{Calmar}$ \\
+3. Downside Protection & 15\% & $-0.6\,\text{CVaR}_{95\%} - 0.4\,|\text{MDD}|$ \\
+4. Volatility Resilience & 10\% & $-0.6\,P_{\text{GJR}} - 0.4\,\sigma_{\text{hist}}$ \\
+5. Market Sensitivity & 15\% & $0.6\,\alpha_{\text{Jensen}} + 0.4\,(\text{CaptureSpread}/100)$ \\
+6. Stability \& Consist. & 10\% & $0.6\,(\text{Consist}_{63\text{D}}/100) - 0.4\,\text{std}(\text{Sharpe}_{63\text{D}})$ \\
+7. Liquidity \& Activity & 10\% & $0.6\,\ln(1+\text{Turnover}_{\text{Cr}}) - 0.4\,\text{Amihud}$ \\
+8. Idio. Independence & 5\% & $0.6\,(\text{Idio\%}/100) - 0.4\,(\text{FEVD}_{\text{From}}/100)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{5-Minute Practical Evaluation Checklist}
+When evaluating any NSE stock in the terminal:
+\begin{enumerate}
+  \item Check \textbf{QSS Score (0--100) \& Conviction Tier} — focus research on Tier 1/2 leaders.
+  \item Confirm \textbf{Module 1 \& 2}: Is CAGR positive and Sharpe beating the 6.5\% G-Sec risk-free rate?
+  \item Stress-test \textbf{Module 3}: Can you emotionally and financially tolerate the historical Max Drawdown and 95\% CVaR?
+  \item Check \textbf{Module 4 \& 5}: Is volatility persistence manageable, and does Upside Capture exceed Downside Capture?
+  \item Verify \textbf{Module 6}: Does Rolling 63D Consistency exceed 55--60\%, or was return driven by one lucky spike?
+  \item Verify \textbf{Module 7}: Is daily turnover high enough for your position size with low Amihud slippage?
+  \item Check \textbf{Module 8}: Is the stock mostly market-driven (high $R^2$) or diversifying (high Idiosyncratic \%)?
+\end{enumerate}
 
 \end{document}

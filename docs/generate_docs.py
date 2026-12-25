@@ -352,8 +352,33 @@ def make_banking_chart(sectors: dict, tmp_dir: str) -> str:
     return path
 
 
+def make_vol_drag_chart(tmp_dir: str) -> str:
+    path = os.path.join(tmp_dir, "vol_drag_chart.png")
+    fig, ax = plt.subplots(figsize=(7.2, 2.5), dpi=200)
+    years = np.array([0, 1, 2])
+    smooth = np.array([100.0, 112.0, 125.44])
+    volatile = np.array([100.0, 150.0, 111.0])
+    ax.plot(years, smooth, marker="o", lw=2.3, color="#059669", label="Stock A: +12% / +12% (Final: Rs. 125.44)")
+    ax.plot(years, volatile, marker="s", lw=2.3, linestyle="--", color="#DC2626", label="Stock B: +50% / -26% (Final: Rs. 111.00)")
+    for i in range(3):
+        ax.text(years[i], smooth[i] + 3.5, f"{smooth[i]:.1f}", ha="center", fontsize=7.5, color="#059669", fontweight="bold")
+        ax.text(years[i], volatile[i] - 7.0 if i == 2 else volatile[i] + 3.5, f"{volatile[i]:.1f}", ha="center", fontsize=7.5, color="#DC2626", fontweight="bold")
+    ax.set_xticks(years)
+    ax.set_xticklabels(["Start (Year 0)", "Year 1", "Year 2"], fontsize=8.5)
+    ax.set_ylabel("Portfolio Value (Rs.)", fontsize=8.5)
+    ax.set_ylim(92, 165)
+    ax.set_title("Volatility Drag: Identical +12% Arithmetic Average, Different Compounded Wealth", fontsize=9.5, fontweight="bold", color="#0B121F")
+    ax.legend(fontsize=7.5, loc="upper left")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    plt.tight_layout(pad=0.4)
+    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="#FFFFFF")
+    plt.close(fig)
+    return path
+
+
 def build_concept_guide(sectors: dict, tmp_dir: str):
-    pdf = QuantBookPDF("Concept Learning Guide", "Concept Learning Guide (8 Modules + QSS)")
+    pdf = QuantBookPDF("Concept Learning & Modelling Guide", "Learning & Econometric Modelling Guide")
     bank = sectors["Banking"]
     by_t = {s["ticker"]: s for s in bank["stocks"]}
     hdfc = by_t["HDFCBANK.NS"]
@@ -362,99 +387,130 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
     fed = by_t["FEDERALBNK.NS"]
 
     pdf.add_cover(
-        badge="Learning Handbook  |  PDF + LaTeX Source",
-        title="Quantitative Finance & Risk Analytics:\nConcept Learning Guide",
+        badge="Detailed Learning & Modelling Handbook  |  PDF + LaTeX Source",
+        title="Quantitative Finance, Risk Analytics\n& Econometric Modelling Guide",
         subtitle=(
-            "A complete beginner-to-institutional guide covering core market concepts "
-            "(stocks, mutual funds, ETFs, NAV, return, risk, compounding) and every metric "
-            "inside Modules 1-8 and the 8-Pillar QSS scoring system with real NSE worked examples."
+            "Step-by-step explanations of market fundamentals (stocks, mutual funds, ETFs, NAV, SIP, "
+            "compounding, return, risk, volatility drag) and deep econometric modelling for all 8 evaluation "
+            "modules (GARCH/EGARCH/GJR-GARCH, CAPM, Hurst, Amihud, VAR/FEVD) plus 8-Pillar QSS."
         ),
         highlights=[
-            "Part I: Finance & Indian Market Foundations (Stocks, Exchanges, NIFTY 50, Mutual Funds, ETFs, NAV, SIP, Return vs. Risk, Diversification, OHLCV)",
-            "Part II: All 8 Evaluation Modules — exact formulas, intuition, small toy examples, and real Banking NSE numbers",
-            "Part III: 8-Pillar Quantitative Security Scoring (QSS) — Z-scores, weights, 0-100 scale, conviction tiers, and real ranking chart",
+            "Part I: Finance & Indian Market Foundations (Stocks, Dividends, NSE/BSE, Indices, Mutual Funds vs. ETFs, NAV, SIP, Compounding, Rule of 72, Volatility Drag, OHLCV)",
+            "Part II: All 8 Evaluation Modules — intuition, exact LaTeX derivations, interpretation rules, pitfalls, and real NSE Banking numbers",
+            "Part III: Econometric Modelling Deep Dive (GARCH/GJR-GARCH/EGARCH, OLS/CAPM, R/S Hurst, VAR(p), Wold MA, Pesaran-Shin FEVD & SSI)",
+            "Part IV: 8-Pillar QSS Multi-Factor Scoring, Z-score standardization, Banking QSS chart & 5-minute evaluation checklist",
         ],
     )
 
-    # PART I: BASICS
+    # PART I - CHAPTER 1
     pdf.add_page()
-    pdf.chapter_heading("Part I — Chapter 1", "Finance & Indian Market Foundations")
-
+    pdf.chapter_heading("Part I — Chapter 1", "Stocks, Exchanges & Market Indices")
     pdf.subheading("1.1 What Is a Stock (Share / Equity)?")
     pdf.body_text(
-        "A stock represents a tiny ownership slice of a company. When you buy a share on the National Stock Exchange (NSE), "
-        "you earn returns in two ways: (1) Capital Appreciation (selling at a higher price than you bought), and "
-        "(2) Dividends (cash profits shared with owners). NSE tickers in this project end with '.NS'."
+        "A stock (share/equity) is a legal unit of partial ownership in a company. If a company has 100 crore shares "
+        "and you buy 1,000 shares, you own 0.0001% of its future profits and net assets. Returns come from two sources: "
+        "(1) Capital Appreciation (selling higher than you bought), and (2) Dividends (cash profit distributions). "
+        "This terminal uses adjusted close prices (auto_adjust=True) so dividends and splits are incorporated cleanly."
     )
-    pdf.callout("Small Example: Buying a Share", [
-        "Buy 10 shares of ICICIBANK.NS at Rs. 1,500 = Rs. 15,000 invested.",
-        "If the price rises to Rs. 1,674, your holding is worth Rs. 16,740 (+Rs. 1,740 profit, or +11.60% before taxes/dividends)."
+    pdf.callout("Worked Example: Total Return of an NSE Share", [
+        "Buy 10 shares of ICICIBANK.NS at Rs. 1,500 = Rs. 15,000 initial cost.",
+        "1 year later: price = Rs. 1,674 + Rs. 10/share dividend -> Ending value = Rs. 16,740 + Rs. 100 = Rs. 16,840.",
+        "Total profit = Rs. 1,840 -> Total Return = 1,840 / 15,000 = +12.27% (before brokerage & taxes)."
     ])
 
-    pdf.subheading("1.2 Exchanges, NIFTY 50 & Sectoral Indices")
-    pdf.bullet("NSE / BSE", "Regulated Indian stock exchanges where shares trade electronically.")
-    pdf.bullet("Market Index", "A weighted basket of stocks measuring the health of a market or industry.")
-    pdf.bullet("NIFTY 50 (^NSEI)", "50 of India's largest, most liquid companies — the main market benchmark in this terminal.")
-    pdf.bullet("Sectoral Indices", "^NSEBANK, ^CNXIT, ^CNXPHARMA, ^CNXAUTO, ^CNXFMCG, ^CNXENERGY, ^CNXMETAL, and NIFTY_FIN_SERVICE.NS.")
+    pdf.subheading("1.2 NSE / BSE & Free-Float Market-Cap Indices")
+    pdf.bullet("NSE (.NS) & BSE (.BO)", "Regulated Indian exchanges with T+1 settlement. This terminal tracks NSE tickers ending in '.NS'.")
+    pdf.bullet("Market Index", "A weighted basket measuring overall market or sector health. Indian indices like NIFTY 50 use free-float market-cap weighting (larger, widely traded companies carry greater weight).")
+    pdf.bullet("NIFTY 50 (^NSEI)", "50 of India's largest, most liquid equities — the benchmark for Beta, Alpha, Capture Ratios, and R-squared.")
+    pdf.bullet("8 Sectoral Indices", "^NSEBANK, ^CNXIT, ^CNXPHARMA, ^CNXAUTO, ^CNXFMCG, ^CNXENERGY, ^CNXMETAL, and NIFTY_FIN_SERVICE.NS.")
 
-    pdf.subheading("1.3 What Is a Mutual Fund? (vs. ETF vs. Direct Stock)")
+    pdf.chapter_heading("Part I — Chapter 2", "Mutual Funds, ETFs, NAV, SIP & Compounding")
+    pdf.subheading("2.1 What Is a Mutual Fund?")
     pdf.body_text(
-        "A Mutual Fund pools money from thousands of investors and hires a professional manager to invest in a diversified "
-        "basket of stocks or bonds. You buy/sell mutual fund units once per day at the end-of-day Net Asset Value (NAV). "
-        "An ETF (Exchange-Traded Fund) holds a similar basket (often an index like NIFTY 50) but trades live on the exchange."
+        "A Mutual Fund pools money from thousands of investors into a single SEBI-regulated fund managed by professionals "
+        "who invest in stocks, bonds, gold, or money-market instruments. Key types: Equity Funds (growth, higher volatility), "
+        "Debt Funds (G-Secs/bonds, lower volatility), Hybrid Funds (mix of both), Active Funds (try to beat the index via Alpha), "
+        "and Index Funds (passively replicate NIFTY 50 at very low cost). Direct plans omit distributor commissions, lowering the Expense Ratio."
     )
-    pdf.callout("Small Example: Mutual Fund & NAV", [
-        "A fund collects Rs. 1 Crore (Rs. 1,00,00,000) and issues 1,00,000 units.",
-        "NAV = (Total Assets - Liabilities) / Total Units = Rs. 100 per unit.",
-        "Invest Rs. 10,000 -> you get 100 units. If stocks rise 15%, NAV becomes Rs. 115 and your value grows to Rs. 11,500."
+    pdf.add_table(
+        ["Feature", "Direct Stock", "Mutual Fund", "ETF"],
+        [
+            ["Diversification", "Single company", "30-100+ holdings", "Tracks index basket"],
+            ["Pricing / Trading", "Live intraday", "Once daily (EOD NAV)", "Live intraday"],
+            ["Management", "Self-managed", "Professional manager", "Passive rule-based"],
+            ["Expense Ratio", "0% (brokerage only)", "0.1% - 2.0% p.a.", "0.03% - 0.50% p.a."],
+            ["Min Investment", "1 share price", "Rs. 100 - 500 SIP", "1 ETF unit"],
+        ],
+        [36, 44, 52, 48]
+    )
+
+    pdf.subheading("2.2 Net Asset Value (NAV)")
+    pdf.add_formula_image([
+        r"$\mathrm{NAV} = \frac{\mathrm{Total\ Assets} - \mathrm{Liabilities\ and\ Expenses}}{\mathrm{Total\ Units\ Outstanding}}$"
+    ], tmp_dir, "f_nav", height_mm=12)
+    pdf.callout("Worked Example: Mutual Fund NAV & Unit Allocation", [
+        "A Banking Fund raises Rs. 1,00,00,000 (Rs. 1 Crore) and issues 1,00,000 units -> NAV = Rs. 100.00.",
+        "You invest Rs. 25,000 -> you receive 250 units.",
+        "After 1 year, holdings rise +18% to Rs. 1,18,00,000 minus Rs. 1,00,000 expenses -> New NAV = Rs. 117.00.",
+        "Your value = 250 * 117 = Rs. 29,250 (+17.00% net return). Note: a Rs. 20 NAV is NOT cheaper than a Rs. 200 NAV!"
     ])
 
-    pdf.subheading("1.4 SIP & Compounding")
+    pdf.subheading("2.3 SIP, Rupee Cost Averaging, Compounding & Rule of 72")
     pdf.body_text(
-        "A SIP (Systematic Investment Plan) invests a fixed rupee amount regularly (e.g., monthly). "
-        "Compounding means earning returns on both your original capital and prior profits: FV = P * (1 + r)^t. "
-        "Example: Rs. 10,000 at 12% per year for 3 years grows to 10,000 * (1.12)^3 = Rs. 14,049.28."
+        "A SIP invests a fixed rupee amount at regular intervals (automatically buying more units when prices dip and fewer when prices rise). "
+        "Compounding earns return on both principal and past profits. Rule of 72: doubling time in years ~= 72 / r% (at 12% p.a., ~6 years)."
+    )
+    pdf.add_formula_image([
+        r"$FV_{\mathrm{lump}} = P(1+r)^t \qquad\qquad FV_{\mathrm{SIP}} = P\cdot\frac{(1+r_m)^n - 1}{r_m}(1+r_m)$"
+    ], tmp_dir, "f_comp", height_mm=12)
+
+    pdf.add_page()
+    pdf.chapter_heading("Part I — Chapter 3", "Return, Risk, Volatility Drag & OHLCV")
+    pdf.bullet("Return", "Percentage profit or loss over a holding period.")
+    pdf.bullet("Risk", "Uncertainty of outcomes — measured by volatility, VaR/CVaR tail losses, drawdowns, and market Beta.")
+    pdf.bullet("Risk-Free Rate (rf)", "Near-zero default return. Terminal uses India's 10Y G-Sec yield proxy: 6.50% p.a.")
+    pdf.bullet("Diversification", "Combining imperfectly correlated stocks so firm-specific shocks cancel out, leaving only macro market risk.")
+    pdf.bullet("OHLCV Data", "Daily Open (9:15 AM), High, Low, adjusted Close (3:30 PM), and Volume (shares traded).")
+
+    vd_path = make_vol_drag_chart(tmp_dir)
+    pdf.image(vd_path, x=17, w=176)
+    pdf.ln(2)
+    pdf.body_text(
+        "Volatility Drag Rule: Compounded Return ~= Arithmetic Average - 0.5 * sigma^2. "
+        "Even though Stock A (+12%, +12%) and Stock B (+50%, -26%) share the exact same +12% average, Stock B loses "
+        "Rs. 14.44 per Rs. 100 invested purely due to wide swings."
     )
 
-    pdf.subheading("1.5 Return, Risk, Risk-Free Rate & Diversification")
-    pdf.bullet("Return", "How much an investment gains or loses over a time window.")
-    pdf.bullet("Risk", "Uncertainty — how wildly actual returns swing around expectations, especially downward.")
-    pdf.bullet("Risk-Free Rate (rf)", "Baseline return with near-zero default risk. This terminal uses India's 10Y G-Sec proxy: 6.5% p.a.")
-    pdf.bullet("Diversification", "Holding imperfectly correlated assets so one company's bad news does not wipe out the whole portfolio.")
-    pdf.bullet("OHLCV Data", "Every trading day records Open, High, Low, Close prices and Volume (shares traded).")
-
-    pdf.callout("Small Example: Volatility Drag (Why Risk Matters)", [
-        "Stock A gains +12% smoothly every year -> Rs. 100 becomes Rs. 125.44 after 2 years.",
-        "Stock B gains +50% then drops -26% (same +12% arithmetic average) -> Rs. 100 * 1.50 * 0.74 = Rs. 111.00!"
-    ], border_color=(217, 119, 6))
-
-    # MODULE 1
+    # PART II: MODULE 1
     pdf.add_page()
     pdf.chapter_heading("Part II — Module 1", "Return Performance Analysis")
     pdf.body_text(
-        "Module 1 tracks how fast an equity or index has grown across multiple horizons (1D, 1M=21d, 3M=63d, 6M=126d, 1Y=252d), "
-        "compounded annual growth rate (CAGR), annualized mean log return, and excess return versus NIFTY 50 and its sector index. "
-        "Log returns are time-additive, making econometric modeling (GARCH, VAR, rolling stats) clean."
+        "Module 1 (compute_module1_return_performance) tracks multi-horizon returns (1D, 1M=21d, 3M=63d, 6M=126d, 1Y=252d), "
+        "Cumulative Return, CAGR, Annualized Mean Log Return, and Excess Return vs. NIFTY 50 and Sector Index. "
+        "Log returns are preferred in econometric modelling because they are time-additive (multi-day log return = sum of daily log returns) "
+        "and symmetric (+10% then -10% returns to the exact starting price)."
     )
     pdf.add_formula_image([
         r"$R_t = \frac{P_t}{P_{t-1}} - 1 \quad (\mathrm{Simple}) \qquad\qquad r_t = \ln\!\left(\frac{P_t}{P_{t-1}}\right) \quad (\mathrm{Log\ Return})$",
         r"$\mathrm{CAGR} = \left(\frac{P_T}{P_0}\right)^{252/(N-1)} - 1 \qquad\qquad \mathrm{Excess} = R_{\mathrm{cum,stock}} - R_{\mathrm{cum,bench}}$"
     ], tmp_dir, "f_m1", height_mm=19)
     pdf.callout("Real NSE Banking Snapshot (sectors_config.json)", [
-        f"FEDERALBNK.NS : 1Y = {fed['ret1y']*100:+.2f}%  |  2Y CAGR = {fed['cagr']*100:+.2f}%  |  Price = Rs. {fed['price']:.2f}",
-        f"PNB.NS        : 3M = {pnb['ret3m']*100:+.2f}%  |  1Y = {pnb['ret1y']*100:+.2f}%  |  2Y CAGR = {pnb['cagr']*100:+.2f}%",
-        f"ICICIBANK.NS  : 1Y = {icici['ret1y']*100:+.2f}%  |  2Y CAGR = {icici['cagr']*100:+.2f}%  |  Price = Rs. {icici['price']:.2f}",
-        f"HDFCBANK.NS   : 3M = {hdfc['ret3m']*100:+.2f}%  |  1Y = {hdfc['ret1y']*100:+.2f}%  |  2Y CAGR = {hdfc['cagr']*100:+.2f}%",
+        f"FEDERALBNK.NS : 1M={fed['ret1m']*100:+.2f}% | 3M={fed['ret3m']*100:+.2f}% | 1Y={fed['ret1y']*100:+.2f}% | 2Y CAGR={fed['cagr']*100:+.2f}%",
+        f"PNB.NS        : 1M={pnb['ret1m']*100:+.2f}% | 3M={pnb['ret3m']*100:+.2f}% | 1Y={pnb['ret1y']*100:+.2f}% | 2Y CAGR={pnb['cagr']*100:+.2f}%",
+        f"ICICIBANK.NS  : 1M={icici['ret1m']*100:+.2f}% | 3M={icici['ret3m']*100:+.2f}% | 1Y={icici['ret1y']*100:+.2f}% | 2Y CAGR={icici['cagr']*100:+.2f}%",
+        f"HDFCBANK.NS   : 1M={hdfc['ret1m']*100:+.2f}% | 3M={hdfc['ret3m']*100:+.2f}% | 1Y={hdfc['ret1y']*100:+.2f}% | 2Y CAGR={hdfc['cagr']*100:+.2f}%",
     ], border_color=C_GREEN)
 
     # MODULE 2
     pdf.chapter_heading("Part II — Module 2", "Risk-Adjusted Performance Analysis")
     pdf.body_text(
-        "Module 2 measures reward per unit of risk taken, comparing stocks fairly even when one is much more volatile than another."
+        "Module 2 (compute_module2_risk_adjusted) answers: 'How much excess reward did the stock earn per unit of risk?' "
+        "Sharpe penalizes all volatility; Sortino penalizes only downside volatility below rf; Calmar compares CAGR to worst crash; "
+        "Treynor divides by market Beta; Information Ratio measures active consistency vs. NIFTY 50; Omega compares total gains vs. losses above rf."
     )
     pdf.add_formula_image([
         r"$\mathrm{Sharpe}=\frac{\mu_{\mathrm{ann}}-r_f}{\sigma_{\mathrm{ann}}} \qquad \mathrm{Sortino}=\frac{\mu_{\mathrm{ann}}-r_f}{\sigma_{\mathrm{down}}} \qquad \mathrm{Calmar}=\frac{\mathrm{CAGR}}{|\mathrm{MDD}|}$",
-        r"$\mathrm{Treynor}=\frac{\mu_{\mathrm{ann}}-r_f}{\beta} \qquad \mathrm{IR}=\frac{\overline{r_i-r_m}\cdot 252}{\mathrm{std}(r_i-r_m)\sqrt{252}} \qquad \Omega=\frac{\sum\max(r_t-r_f/252,0)}{\sum\max(r_f/252-r_t,0)}$"
+        r"$\mathrm{Treynor}=\frac{\mu_{\mathrm{ann}}-r_f}{\beta} \qquad \mathrm{IR}=\frac{252\,\overline{r_i-r_m}}{\sqrt{252}\,\mathrm{std}(r_i-r_m)} \qquad \Omega=\frac{\sum\max(r_t-r_f/252,0)}{\sum\max(r_f/252-r_t,0)}$"
     ], tmp_dir, "f_m2", height_mm=20)
     pdf.add_table(
         ["Ticker", "Sharpe", "Sortino", "Calmar", "Treynor", "Info Ratio", "Omega"],
@@ -470,40 +526,38 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
     # MODULE 3
     pdf.chapter_heading("Part II — Module 3", "Downside Risk Analysis")
     pdf.body_text(
-        "Downside risk focuses strictly on bad outcomes: worst-day cutoffs (VaR), average loss inside the worst 5% tail (CVaR), "
-        "worst peak-to-trough fall (Max Drawdown), and sustained pain depth (Ulcer Index)."
+        "Module 3 (compute_module3_downside_risk) measures worst-case loss behavior. Parametric VaR assumes a bell curve, "
+        "while Historical VaR reads real empirical percentiles. Because VaR ignores how extreme losses get past the cutoff, "
+        "CVaR (Expected Shortfall) computes the AVERAGE loss inside the worst 5% tail — the standard preferred by Basel III."
     )
     pdf.add_formula_image([
         r"$\mathrm{VaR}_{95\%}^{\mathrm{param}} = -(\mu_d + z_{0.05}\sigma_d), \qquad \mathrm{CVaR}_{95\%} = -\mathbb{E}[\,r_t \mid r_t \leq -\mathrm{VaR}_{95\%}^{\mathrm{hist}}\,]$",
         r"$DD_t = \frac{W_t - \max_{s\leq t} W_s}{\max_{s\leq t} W_s}, \qquad \mathrm{Ulcer\ Index} = \sqrt{\frac{1}{T}\sum_{t=1}^{T} DD_t^2}$"
     ], tmp_dir, "f_m3", height_mm=19)
-    pdf.callout("Small Example: VaR vs. CVaR on Rs. 1,00,000", [
-        "1-day 95% VaR = 2.5% -> On 95 of 100 normal days, loss should stay under Rs. 2,500.",
-        "95% CVaR = 3.5% -> On the worst 5% of days that breach VaR, the AVERAGE loss is Rs. 3,500."
-    ])
-    pdf.add_table(
-        ["Ticker", "Param VaR 95%", "Hist VaR 99%", "CVaR 95%", "Max Drawdown", "Ulcer Index"],
-        [
-            ["ICICIBANK", f"{icici['var95']*100:.2f}%", f"{icici['histVar99']*100:.2f}%", f"{icici['cvar95']*100:.2f}%", f"{icici['maxDrawdown']*100:.2f}%", f"{icici['ulcerIndex']*100:.2f}%"],
-            ["FEDERALBNK", f"{fed['var95']*100:.2f}%", f"{fed['histVar99']*100:.2f}%", f"{fed['cvar95']*100:.2f}%", f"{fed['maxDrawdown']*100:.2f}%", f"{fed['ulcerIndex']*100:.2f}%"],
-            ["PNB", f"{pnb['var95']*100:.2f}%", f"{pnb['histVar99']*100:.2f}%", f"{pnb['cvar95']*100:.2f}%", f"{pnb['maxDrawdown']*100:.2f}%", f"{pnb['ulcerIndex']*100:.2f}%"],
-            ["HDFCBANK", f"{hdfc['var95']*100:.2f}%", f"{hdfc['histVar99']*100:.2f}%", f"{hdfc['cvar95']*100:.2f}%", f"{hdfc['maxDrawdown']*100:.2f}%", f"{hdfc['ulcerIndex']*100:.2f}%"],
-        ],
-        [32, 30, 30, 28, 32, 28]
-    )
+    pdf.callout("Rupee Loss Translation: Rs. 5,00,000 Invested in PNB.NS", [
+        f"Parametric VaR 95% = {pnb['var95']*100:.2f}%  -> Rs. {500000*pnb['var95']:,.0f} normal 1-day worst-case cutoff.",
+        f"Historical VaR 99% = {pnb['histVar99']*100:.2f}%  -> Rs. {500000*pnb['histVar99']:,.0f} (1-in-100 day loss cutoff).",
+        f"CVaR 95%           = {pnb['cvar95']*100:.2f}%  -> Rs. {500000*pnb['cvar95']:,.0f} avg loss inside worst 5% tail.",
+        f"Max Drawdown       = {pnb['maxDrawdown']*100:.2f}% -> Rs. {500000*abs(pnb['maxDrawdown']):,.0f} peak-to-trough drop."
+    ], border_color=(217, 119, 6))
 
-    # MODULE 4
+    # MODULE 4 + GARCH MODELLING
     pdf.add_page()
-    pdf.chapter_heading("Part II — Module 4", "Volatility Analysis (Historical, Parkinson & GJR-GARCH)")
+    pdf.chapter_heading("Part II & III — Module 4", "Volatility Analysis & GARCH / GJR-GARCH / EGARCH Modelling")
     pdf.body_text(
-        "Volatility tends to cluster: calm weeks follow calm weeks and turbulent days follow turbulent days. "
-        "Module 4 combines close-to-close volatility, intraday High-Low Parkinson volatility, and GJR-GARCH(1,1,1) "
-        "to capture asymmetric leverage (bad news increasing volatility more than good news)."
+        "Real markets exhibit volatility clustering: calm periods follow calm periods and turbulent crashes cluster together. "
+        "Module 4 blends three estimators: (1) Close-to-close Historical Vol, (2) Parkinson (1980) High-Low range volatility "
+        "(captures intraday whipsaws), and (3) GJR-GARCH(1,1,1) conditional heteroskedasticity modelling."
     )
     pdf.add_formula_image([
         r"$\sigma_{\mathrm{Parkinson}}=\sqrt{\frac{252}{4\ln 2}\cdot\frac{1}{T}\sum_{t=1}^{T}\left[\ln\!\left(\frac{H_t}{L_t}\right)\right]^2}$",
-        r"$\sigma_t^2 = \omega + (\alpha + \gamma \mathbb{I}_{\varepsilon_{t-1}<0})\varepsilon_{t-1}^2 + \beta\sigma_{t-1}^2, \qquad P=\alpha+\beta+\frac{\gamma}{2}, \qquad T_{1/2}=\frac{\ln(0.5)}{\ln(P)}$"
-    ], tmp_dir, "f_m4", height_mm=20)
+        r"$\mathrm{GARCH(1,1)}:\ \sigma_t^2 = \omega + \alpha\varepsilon_{t-1}^2 + \beta\sigma_{t-1}^2 \qquad (P=\alpha+\beta)$",
+        r"$\mathrm{GJR-GARCH}:\ \sigma_t^2 = \omega + (\alpha + \gamma \mathbb{I}_{\varepsilon_{t-1}<0})\varepsilon_{t-1}^2 + \beta\sigma_{t-1}^2 \qquad (P=\alpha+\beta+\gamma/2)$",
+        r"$\mathrm{EGARCH}:\ \ln(\sigma_t^2) = \omega + \alpha(|z_{t-1}| - \mathbb{E}|z|) + \gamma z_{t-1} + \beta\ln(\sigma_{t-1}^2) \qquad T_{1/2}=\frac{\ln(0.5)}{\ln(P)}$"
+    ], tmp_dir, "f_m4", height_mm=28)
+    pdf.bullet("Good vs. Bad News (GJR Leverage gamma)", "Positive gamma means negative return shocks raise tomorrow's variance MORE than equal-sized rallies: impact = alpha + gamma vs. alpha.")
+    pdf.bullet("Persistence (P) & Half-Life", "Measures how slowly volatility spikes fade. P = 0.8988 (PNB) fades halfway in 6.5 days; P = 0.9924 (HDFCBANK) persists for 90.8 days.")
+    pdf.bullet("Multi-Step Term Forecast", "E[sigma^2_{t+h}] = sigma_bar^2 + P^h * (sigma_t^2 - sigma_bar^2), where sigma_bar^2 = omega / (1 - P).")
     pdf.add_table(
         ["Ticker", "Hist Vol", "Parkinson Vol", "GJR Gamma", "Persistence (P)", "Half-Life (Days)"],
         [
@@ -516,10 +570,11 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
     )
 
     # MODULE 5
-    pdf.chapter_heading("Part II — Module 5", "Market Sensitivity Analysis")
+    pdf.chapter_heading("Part II & III — Module 5", "Market Sensitivity: CAPM Regression & Capture Ratios")
     pdf.body_text(
-        "Measures how strongly a stock reacts when NIFTY 50 rises or falls. Ideal asymmetric winners capture more upside "
-        "on bull days (>100%) and suffer less downside on bear days (<100%), producing a positive Capture Spread."
+        "Estimates the OLS regression r_{i,t} = alpha_d + beta_i * r_{m,t} + eps_{i,t} against NIFTY 50 (^NSEI) "
+        "and separately against the Sector Index. Also splits market days into Bull (r_m > 0) and Bear (r_m < 0) "
+        "regimes to compute Upside Capture, Downside Capture, Capture Spread, Bull Beta, and Bear Beta."
     )
     pdf.add_formula_image([
         r"$\beta_i = \frac{\mathrm{Cov}(r_i, r_m)}{\mathrm{Var}(r_m)} \qquad\qquad \alpha_i = R_i - [\,r_f + \beta_i(R_m - r_f)\,]$",
@@ -537,12 +592,17 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
     )
 
     # MODULE 6
-    pdf.chapter_heading("Part II — Module 6", "Stability & Consistency Analysis")
+    pdf.add_page()
+    pdf.chapter_heading("Part II & III — Module 6", "Stability, Tail Shape & R/S Hurst Modelling")
     pdf.body_text(
-        "Evaluates whether returns are reliable or lottery-like. Tracks Daily/Monthly Win Rates, Rolling 63-Day Consistency "
-        "(% of positive 3-month windows), Rolling Sharpe Std (lower = steadier), Skewness, Excess Kurtosis (fat tails), "
-        "Hurst Exponent (H > 0.5 = trend persistence), and Gain-to-Pain ratio."
+        "Measures whether returns are dependable across time: Daily/Monthly Win Rates, Rolling 63D Consistency, "
+        "Rolling Sharpe Std (lower = steadier), Skewness (asymmetry of returns), Excess Kurtosis (fat tails vs. normal = 0), "
+        "Gain-to-Pain Ratio, and the Rescaled Range (R/S) Hurst Exponent H across lags [8, 16, 32, 64, 128]."
     )
+    pdf.add_formula_image([
+        r"$\mathrm{Skew} = \frac{\mathbb{E}[(r_t-\mu)^3]}{\sigma^3}, \qquad \mathrm{Kurt}_{\mathrm{ex}} = \frac{\mathbb{E}[(r_t-\mu)^4]}{\sigma^4} - 3, \qquad \mathbb{E}[R(\tau)/S(\tau)] \propto \tau^H$"
+    ], tmp_dir, "f_m6", height_mm=14)
+    pdf.bullet("Hurst Interpretation", "H ~= 0.50 random walk; H > 0.50 persistent trending (e.g., FEDERALBNK = 0.605); H < 0.50 mean-reverting.")
     pdf.add_table(
         ["Ticker", "Daily Win", "63D Consist", "Roll Sharpe Std", "Hurst (H)", "Gain/Pain", "Skew"],
         [
@@ -554,15 +614,15 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
         [30, 24, 26, 28, 24, 24, 24]
     )
 
-    # MODULE 7 & 8
-    pdf.add_page()
+    # MODULE 7
     pdf.chapter_heading("Part II — Module 7", "Liquidity & Trading Activity Analysis")
     pdf.body_text(
-        "Liquidity measures how easily you can enter or exit a position without moving the price against yourself. "
-        "High average daily turnover (Rs. Cr) and low Amihud illiquidity signal institutional-grade tradability."
+        "Evaluates execution ease and market impact: 20D/63D Average Daily Volume (ADV), Average Daily Turnover (Rs. Cr), "
+        "Relative Volume (RVOL = 5D / 63D avg), Volume CV, High-Low Spread Proxy (%), and Amihud Illiquidity Ratio "
+        "(price move per crore traded — lower means deeper institutional liquidity)."
     )
     pdf.add_formula_image([
-        r"$\mathrm{Turnover\ (Cr)}=\frac{\mathrm{Close}\times\mathrm{Volume}}{10^7} \qquad \mathrm{RVOL}=\frac{\overline{V}_{5\mathrm{D}}}{\overline{V}_{63\mathrm{D}}} \qquad \mathrm{Amihud}=\mathrm{mean}\!\left(\frac{|r_t|}{\mathrm{Turnover}_t^{\mathrm{Cr}}}\right)\times 10^3$"
+        r"$\mathrm{Turnover\ (Cr)}=\frac{C_t\cdot V_t}{10^7} \qquad \mathrm{RVOL}=\frac{\overline{V}_{5\mathrm{D}}}{\overline{V}_{63\mathrm{D}}} \qquad \mathrm{Amihud}=\mathrm{mean}\!\left(\frac{|r_t|}{\mathrm{Turnover}_t^{\mathrm{Cr}}}\right)\times 10^3$"
     ], tmp_dir, "f_m7", height_mm=13)
     pdf.add_table(
         ["Ticker", "Turnover (Rs. Cr)", "RVOL (5D/63D)", "Amihud", "HL Spread %"],
@@ -575,15 +635,20 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
         [36, 40, 34, 34, 36]
     )
 
-    pdf.chapter_heading("Part II — Module 8", "Systematic & Idiosyncratic Risk + FEVD Spillover")
+    # MODULE 8 + VAR / FEVD MODELLING
+    pdf.add_page()
+    pdf.chapter_heading("Part II & III — Module 8", "Systematic Risk, VAR(p) & Generalized FEVD Spillover")
     pdf.body_text(
-        "Every stock's variance splits into Market (Systematic) risk — driven by NIFTY 50 — and Company-Specific (Idiosyncratic) "
-        "risk — driven by earnings, management, and firm events. Module 8 combines CAPM R-squared decomposition with "
-        "Diebold-Yilmaz (2012) Generalized FEVD to map shock contagion across stocks in the sector."
+        "Splits total risk into Systematic (market-driven via NIFTY 50) and Idiosyncratic (company-specific). "
+        "To measure contagion across stocks simultaneously, Module 8 fits a Vector Autoregression VAR(p) on GJR-GARCH "
+        "conditional volatilities (with a pure NumPy ridge-regularized fallback if statsmodels fails), computes Wold "
+        "moving-average matrices Phi_h, and evaluates order-invariant Pesaran-Shin (1998) Generalized FEVD at H=10 days."
     )
     pdf.add_formula_image([
-        r"$\sigma_i^2 = \beta_i^2 \sigma_m^2\ (\mathrm{Systematic}) + \sigma_{\varepsilon_i}^2\ (\mathrm{Idiosyncratic}) \qquad\qquad R^2 = \frac{\beta_i^2\sigma_m^2}{\sigma_i^2}$"
-    ], tmp_dir, "f_m8", height_mm=14)
+        r"$\sigma_i^2 = \beta_i^2 \sigma_m^2\ (\mathrm{Systematic}) + \sigma_{\varepsilon_i}^2\ (\mathrm{Idiosyncratic}) \qquad R^2 = \frac{\beta_i^2\sigma_m^2}{\sigma_i^2}$",
+        r"$\mathbf{Y}_t = \mathbf{c} + \sum_{k=1}^{p}\mathbf{A}_k\mathbf{Y}_{t-k} + \mathbf{u}_t, \qquad \Phi_0=\mathbf{I}, \qquad \Phi_h=\sum_{j=1}^{\min(h,p)}\Phi_{h-j}\mathbf{A}_j$",
+        r"$\theta_{ij}(H) = \frac{\sigma_{jj}^{-1}\sum_{h=0}^{H-1}(\mathbf{e}_i^\top \Phi_h\Sigma_u\mathbf{e}_j)^2}{\sum_{h=0}^{H-1}(\mathbf{e}_i^\top \Phi_h\Sigma_u\Phi_h^\top\mathbf{e}_i)}, \qquad \mathrm{SSI}=\frac{1}{K}\sum_{i=1}^K\sum_{j\neq i}\tilde{\theta}_{ij}(H)$"
+    ], tmp_dir, "f_m8", height_mm=25)
     pdf.add_table(
         ["Ticker", "Market R2", "Systematic %", "Idiosyncratic %", "FEVD To", "FEVD From", "Net"],
         [
@@ -595,27 +660,26 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
         [30, 24, 27, 29, 24, 24, 22]
     )
 
-    # PART III: QSS
-    pdf.chapter_heading("Part III — QSS", "8-Pillar Quantitative Security Scoring (0-100)")
+    # PART IV: QSS & CHECKLIST
+    pdf.chapter_heading("Part IV — QSS", "8-Pillar Quantitative Security Scoring & Checklist")
     pdf.body_text(
-        "To combine all 8 modules fairly on one scale, each pillar is standardized via cross-sectional Z-score inside its sector, "
-        "weighted by importance, and mapped to a 0-100 score (50 = sector average). Interactive sliders in dashboard.html let "
-        "you change weights and re-rank stocks live."
+        "Cross-sectional Z-scores put all 8 modules on the same unitless scale (standard deviations from sector mean). "
+        "Weighted Z-scores map cleanly to a 0-100 score (50 = average), dynamically adjustable via sliders in dashboard.html."
     )
     pdf.add_formula_image([
         r"$Z_k = \frac{F_k - \mu_k}{\sigma_k}, \qquad \mathrm{QSS}_Z = \frac{\sum_{k=1}^{8} w_k Z_k}{\sum_{k=1}^{8} w_k}, \qquad \mathrm{QSS}_{100} = \mathrm{clip}(50 + 18\cdot\mathrm{QSS}_Z,\; 5,\; 99)$"
     ], tmp_dir, "f_qss", height_mm=14)
     pdf.add_table(
-        ["Pillar", "Default Wt", "Primary Inputs"],
+        ["Pillar", "Default Wt", "Raw Composite Formula (before Z-scoring)"],
         [
-            ["1. Return Performance", "15%", "60% CAGR + 40% 3M Return"],
-            ["2. Risk-Adjusted Performance", "20%", "50% Sharpe + 30% Sortino + 20% Calmar"],
-            ["3. Downside Risk Protection", "15%", "Lower CVaR 95% & Lower |Max Drawdown|"],
-            ["4. Volatility Resilience", "10%", "Lower GJR Persistence & Lower Hist Vol"],
-            ["5. Market Sensitivity", "15%", "60% Jensen's Alpha + 40% Capture Spread"],
-            ["6. Stability & Consistency", "10%", "Higher 63D Consistency & Lower Roll Sharpe Std"],
-            ["7. Liquidity & Activity", "10%", "Higher ln(1+Turnover Cr) & Lower Amihud"],
-            ["8. Idiosyncratic Independence", "5%", "Higher Idio % & Lower FEVD From-Others"],
+            ["1. Return Performance", "15%", "0.6*CAGR + 0.4*Ret_3M"],
+            ["2. Risk-Adjusted Performance", "20%", "0.5*Sharpe + 0.3*Sortino + 0.2*Calmar"],
+            ["3. Downside Risk Protection", "15%", "-0.6*CVaR_95 - 0.4*|MaxDD|"],
+            ["4. Volatility Resilience", "10%", "-0.6*Persistence_GJR - 0.4*HistVol"],
+            ["5. Market Sensitivity", "15%", "0.6*JensenAlpha + 0.4*(CaptureSpread/100)"],
+            ["6. Stability & Consistency", "10%", "0.6*(Consist_63D/100) - 0.4*RollSharpeStd"],
+            ["7. Liquidity & Activity", "10%", "0.6*ln(1+Turnover_Cr) - 0.4*Amihud"],
+            ["8. Idiosyncratic Independence", "5%", "0.6*(Idio%/100) - 0.4*(FEVD_From/100)"],
         ],
         [58, 24, 98]
     )
@@ -624,6 +688,14 @@ def build_concept_guide(sectors: dict, tmp_dir: str):
     if pdf.get_y() + 80 > 276:
         pdf.add_page()
     pdf.image(chart_path, x=15, w=180)
+    pdf.ln(2)
+    pdf.callout("5-Minute Practical Evaluation Checklist (Any NSE Stock)", [
+        "1. Start with QSS Score (0-100) & Conviction Tier — prioritize Tier 1 / Tier 2 leaders.",
+        "2. Check Modules 1 & 2: Is CAGR positive and Sharpe beating the 6.5% RBI G-Sec hurdle?",
+        "3. Stress-test Module 3: Can you tolerate the historical Max Drawdown and 95% CVaR in rupees?",
+        "4. Check Modules 4 & 5: Is volatility persistence reasonable and Upside Capture > Downside Capture?",
+        "5. Check Modules 6, 7 & 8: 63D Consistency > 55%, sufficient Rs. Cr turnover, and desired Idio %."
+    ], border_color=C_GREEN)
 
     out_pdf = DOCS_DIR / "Concept_Learning_Guide.pdf"
     pdf.output(str(out_pdf))
